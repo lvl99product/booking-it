@@ -20,23 +20,12 @@ interface ProgressDrawerProps {
 export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawerProps) {
   const { updateBook, logReadingToday, showToast } = useAppContext();
 
-  const initialMode: 'pages' | 'percent' =
-    book.progressMode || (book.progressPercent !== undefined && book.currentPage === undefined ? 'percent' : 'pages');
-
-  const [mode, setMode] = useState<'pages' | 'percent'>(initialMode);
   const [currentPageStr, setCurrentPageStr] = useState(
     book.currentPage !== undefined ? String(book.currentPage) : ''
   );
   const [totalPagesStr, setTotalPagesStr] = useState(
     book.totalPages !== undefined ? String(book.totalPages) : ''
   );
-  const [percent, setPercent] = useState(() => {
-    if (book.progressPercent !== undefined) return Math.min(100, Math.max(0, Math.round(book.progressPercent)));
-    if (book.currentPage !== undefined && book.totalPages && book.totalPages > 0) {
-      return Math.min(100, Math.round((book.currentPage / book.totalPages) * 100));
-    }
-    return 0;
-  });
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -49,25 +38,14 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
   const parsedCurrent = currentPageStr.trim() === '' ? undefined : parseInt(currentPageStr, 10);
   const parsedTotal = totalPagesStr.trim() === '' ? undefined : parseInt(totalPagesStr, 10);
 
-  const computedPercent = mode === 'pages'
-    ? (parsedCurrent !== undefined && parsedTotal && parsedTotal > 0
+  const computedPercent =
+    parsedCurrent !== undefined && parsedTotal && parsedTotal > 0
       ? Math.min(100, Math.max(0, Math.round((parsedCurrent / parsedTotal) * 100)))
-      : null)
-    : percent;
+      : null;
 
-  const isAtEnd = mode === 'percent'
-    ? percent >= 100
-    : Boolean(parsedTotal && parsedTotal > 0 && parsedCurrent !== undefined && parsedCurrent >= parsedTotal);
-
-  const handleSwitchMode = (nextMode: 'pages' | 'percent') => {
-    if (nextMode === mode) return;
-    if (nextMode === 'percent' && computedPercent !== null) {
-      setPercent(computedPercent);
-    } else if (nextMode === 'pages' && parsedTotal && parsedTotal > 0) {
-      setCurrentPageStr(String(Math.round((percent / 100) * parsedTotal)));
-    }
-    setMode(nextMode);
-  };
+  const isAtEnd = Boolean(
+    parsedTotal && parsedTotal > 0 && parsedCurrent !== undefined && parsedCurrent >= parsedTotal
+  );
 
   const bumpPages = (delta: number) => {
     const base = parsedCurrent ?? 0;
@@ -76,55 +54,36 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
     setCurrentPageStr(String(next));
   };
 
-  const bumpPercent = (delta: number) => {
-    setPercent(prev => Math.min(100, Math.max(0, prev + delta)));
-  };
-
   const buildUpdatedBook = (markFinished: boolean): Book => {
-    let nextCurrentPage = book.currentPage;
     const nextTotalPages = parsedTotal && parsedTotal > 0 ? parsedTotal : undefined;
-    let nextPercent = book.progressPercent;
-
-    if (mode === 'pages') {
-      const clampedCurrent = parsedCurrent !== undefined
-        ? (nextTotalPages ? Math.min(nextTotalPages, Math.max(0, parsedCurrent)) : Math.max(0, parsedCurrent))
+    const clampedCurrent =
+      parsedCurrent !== undefined
+        ? nextTotalPages
+          ? Math.min(nextTotalPages, Math.max(0, parsedCurrent))
+          : Math.max(0, parsedCurrent)
         : undefined;
-      nextCurrentPage = clampedCurrent;
-      nextPercent = clampedCurrent !== undefined && nextTotalPages
-        ? Math.min(100, Math.round((clampedCurrent / nextTotalPages) * 100))
-        : undefined;
-    } else {
-      nextPercent = Math.min(100, Math.max(0, Math.round(percent)));
-      if (nextTotalPages) {
-        nextCurrentPage = Math.round((nextPercent / 100) * nextTotalPages);
-      }
-    }
 
     if (markFinished) {
       return {
         ...book,
         status: 'finished',
         endDate: book.endDate || getLocalDateString(),
-        progressMode: mode,
         totalPages: nextTotalPages,
-        currentPage: nextTotalPages ?? nextCurrentPage,
-        progressPercent: 100,
+        currentPage: nextTotalPages ?? clampedCurrent,
       };
     }
 
     return {
       ...book,
-      progressMode: mode,
-      currentPage: nextCurrentPage,
+      currentPage: clampedCurrent,
       totalPages: nextTotalPages,
-      progressPercent: nextPercent,
     };
   };
 
   const handleSave = (e: React.FormEvent, markFinished = false) => {
     e.preventDefault();
-    if (mode === 'pages' && parsedCurrent === undefined && !markFinished) {
-      showToast('Enter a page number or switch to % mode', 'error');
+    if (parsedCurrent === undefined && !markFinished) {
+      showToast('Enter a page number to update progress', 'error');
       return;
     }
 
@@ -163,131 +122,59 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
               size="mini"
             />
             <div className="drawer-header-info">
-              <h3 id="progress-drawer-title" className="drawer-title">Update Progress</h3>
-              <p className="drawer-subtitle">{book.title} · {book.author}</p>
+              <h3 id="progress-drawer-title" className="drawer-title">Update progress</h3>
+              <p className="drawer-subtitle">{book.title} — {book.author}</p>
             </div>
           </div>
-          <button onClick={onClose} className="drawer-close-btn" aria-label="Close drawer">
+          <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close drawer">
             <XIcon />
           </button>
         </div>
 
         <form onSubmit={e => handleSave(e, false)}>
-          <div className="form-group">
-            <label className="form-label">Track By</label>
-            <div className="status-toggle-group" role="group" aria-label="Progress tracking unit">
-              <button
-                type="button"
-                onClick={() => handleSwitchMode('pages')}
-                className={`status-toggle-btn ${mode === 'pages' ? 'active' : ''}`}
-              >
-                Pages
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchMode('percent')}
-                className={`status-toggle-btn ${mode === 'percent' ? 'active' : ''}`}
-              >
-                Percentage (%)
-              </button>
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="progress-current-page" className="form-label">Current page</label>
+              <input
+                id="progress-current-page"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                placeholder="e.g. 142"
+                value={currentPageStr}
+                onChange={e => setCurrentPageStr(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                onFocus={e => e.target.select()}
+                className="form-input"
+                autoFocus
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="progress-total-pages" className="form-label">Total pages (optional)</label>
+              <input
+                id="progress-total-pages"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                placeholder="e.g. 320"
+                value={totalPagesStr}
+                onChange={e => setTotalPagesStr(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                className="form-input"
+              />
             </div>
           </div>
 
-          {mode === 'pages' ? (
-            <>
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="progress-current-page" className="form-label">Current Page</label>
-                  <input
-                    id="progress-current-page"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    placeholder="e.g. 142"
-                    value={currentPageStr}
-                    onChange={e => setCurrentPageStr(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                    onFocus={e => e.target.select()}
-                    className="form-input"
-                    autoFocus
-                  />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="progress-total-pages" className="form-label">Total Pages (optional)</label>
-                  <input
-                    id="progress-total-pages"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    placeholder="e.g. 320"
-                    value={totalPagesStr}
-                    onChange={e => setTotalPagesStr(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                    className="form-input"
-                  />
-                </div>
-              </div>
-
-              <div className="progress-quick-bumps" aria-label="Quick add pages">
-                {[10, 25, 50].map(step => (
-                  <button
-                    key={step}
-                    type="button"
-                    onClick={() => bumpPages(step)}
-                    className="progress-bump-chip"
-                  >
-                    +{step}p
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="form-group">
-                <div className="progress-percent-header">
-                  <label htmlFor="progress-percent-slider" className="form-label" style={{ marginBottom: 0 }}>
-                    Completion
-                  </label>
-                  <div className="progress-percent-input-wrap">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      aria-label="Completion percentage"
-                      value={String(percent)}
-                      onChange={e => {
-                        const cleaned = e.target.value.replace(/\D/g, '').slice(0, 3);
-                        setPercent(cleaned === '' ? 0 : Math.min(100, parseInt(cleaned, 10)));
-                      }}
-                      onFocus={e => e.target.select()}
-                      className="form-input progress-percent-num"
-                    />
-                    <span className="progress-percent-suffix">%</span>
-                  </div>
-                </div>
-                <input
-                  id="progress-percent-slider"
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={percent}
-                  onChange={e => setPercent(parseInt(e.target.value, 10))}
-                  className="progress-range-slider"
-                />
-              </div>
-
-              <div className="progress-quick-bumps" aria-label="Quick add percentage">
-                {[5, 10, 25].map(step => (
-                  <button
-                    key={step}
-                    type="button"
-                    onClick={() => bumpPercent(step)}
-                    className="progress-bump-chip"
-                  >
-                    +{step}%
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          <div className="progress-quick-bumps" aria-label="Quick add pages">
+            {[10, 25, 50].map(step => (
+              <button
+                key={step}
+                type="button"
+                onClick={() => bumpPages(step)}
+                className="progress-bump-chip"
+              >
+                +{step}p
+              </button>
+            ))}
+          </div>
 
           {computedPercent !== null && (
             <div className="progress-drawer-preview">

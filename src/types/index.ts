@@ -12,8 +12,6 @@ export interface Book {
   thoughts?: string;  // personal notes/review
   currentPage?: number;
   totalPages?: number;
-  progressPercent?: number; // 0 to 100
-  progressMode?: 'pages' | 'percent';
 }
 
 export interface ReadingGoal {

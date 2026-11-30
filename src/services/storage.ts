@@ -33,24 +33,13 @@ export function getLocalDateString(date = new Date()): string {
 }
 
 export function getBookProgress(book: Book): { percent: number; label: string; hasPercent: boolean } | null {
-  const mode = book.progressMode
-    ?? (book.currentPage !== undefined ? 'pages' : book.progressPercent !== undefined ? 'percent' : undefined);
-
-  if (mode === 'pages' && book.currentPage !== undefined) {
-    const current = Math.max(0, Math.round(book.currentPage));
-    if (book.totalPages && book.totalPages > 0) {
-      const percent = Math.min(100, Math.round((current / book.totalPages) * 100));
-      return { percent, label: `p. ${current} / ${book.totalPages}`, hasPercent: true };
-    }
-    return { percent: 0, label: `p. ${current}`, hasPercent: false };
+  if (book.currentPage === undefined) return null;
+  const current = Math.max(0, Math.round(book.currentPage));
+  if (book.totalPages && book.totalPages > 0) {
+    const percent = Math.min(100, Math.round((current / book.totalPages) * 100));
+    return { percent, label: `Page ${current} of ${book.totalPages}`, hasPercent: true };
   }
-
-  if (mode === 'percent' && book.progressPercent !== undefined) {
-    const percent = Math.min(100, Math.max(0, Math.round(book.progressPercent)));
-    return { percent, label: `${percent}%`, hasPercent: true };
-  }
-
-  return null;
+  return { percent: 0, label: `Page ${current}`, hasPercent: false };
 }
 
 const DEFAULT_BOOKS: Book[] = [
@@ -64,8 +53,6 @@ const DEFAULT_BOOKS: Book[] = [
     startDate: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     currentPage: 112,
     totalPages: 320,
-    progressPercent: 35,
-    progressMode: 'pages',
     thoughts: 'A systems-first approach to identity change and habit stacking. Highly actionable.'
   },
   {
@@ -352,8 +339,6 @@ export const storageService = {
             coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//i.test(b.coverUrl) ? b.coverUrl : undefined,
             currentPage: typeof b.currentPage === 'number' && Number.isFinite(b.currentPage) && b.currentPage >= 0 ? b.currentPage : undefined,
             totalPages: typeof b.totalPages === 'number' && Number.isFinite(b.totalPages) && b.totalPages > 0 ? b.totalPages : undefined,
-            progressPercent: typeof b.progressPercent === 'number' && Number.isFinite(b.progressPercent) ? Math.min(100, Math.max(0, b.progressPercent)) : undefined,
-            progressMode: b.progressMode === 'pages' || b.progressMode === 'percent' ? b.progressMode : undefined,
           }));
         const sanitizedQuotes = data.quotes.filter(
           (q: unknown): q is Quote => Boolean(q && typeof q === 'object' && 'id' in q && 'bookId' in q && 'text' in q)

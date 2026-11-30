@@ -71,12 +71,6 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
       ? (validTotal ? Math.min(validTotal, Math.max(0, parsedCurrent)) : Math.max(0, parsedCurrent))
       : undefined;
 
-    const nextPercent = editStatus === 'finished'
-      ? 100
-      : validCurrent !== undefined && validTotal
-        ? Math.min(100, Math.round((validCurrent / validTotal) * 100))
-        : book.progressPercent;
-
     updateBook({
       ...book,
       status: editStatus,
@@ -86,8 +80,6 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
       thoughts: editThoughts || undefined,
       totalPages: validTotal,
       currentPage: editStatus === 'finished' ? (validTotal ?? validCurrent) : validCurrent,
-      progressPercent: nextPercent,
-      progressMode: validCurrent !== undefined ? 'pages' : book.progressMode,
     });
     showToast('Book updated');
     onClose();
