@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { QuoteCard } from './QuoteCard';
 import { DiscoveryQuoteCard } from './DiscoveryQuoteCard';
+import { AddHighlightDrawer } from './AddHighlightDrawer';
 
 const SearchIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -39,6 +40,7 @@ export function HighlightsTab() {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [showAddHighlight, setShowAddHighlight] = useState(false);
 
   const allTags = useMemo(() =>
     Array.from(new Set(quotes.flatMap(q => q.tags))).sort(),
@@ -195,8 +197,21 @@ export function HighlightsTab() {
         ) : (
           <div className="empty-state">
             <HighlightsIcon />
-            <h3>No highlights found</h3>
-            <p>{hasActiveFilters ? 'Try clearing one of your active filters.' : 'Save your first highlight from the Home tab.'}</p>
+            <h3>{hasActiveFilters ? 'No highlights match' : 'Save your first highlight'}</h3>
+            <p>
+              {hasActiveFilters
+                ? 'Try clearing one of your active filters.'
+                : 'Favorite highlights resurface on Home, and tags keep passages easy to find later.'}
+            </p>
+            {!hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => setShowAddHighlight(true)}
+                className="btn-primary empty-state-cta"
+              >
+                Add highlight
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -209,6 +224,10 @@ export function HighlightsTab() {
           </div>
           <DiscoveryQuoteCard seedOffset={4} showDisableLink />
         </section>
+      )}
+
+      {showAddHighlight && (
+        <AddHighlightDrawer onClose={() => setShowAddHighlight(false)} />
       )}
     </div>
   );

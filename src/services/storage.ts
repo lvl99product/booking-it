@@ -1,4 +1,5 @@
 import type { Book, Quote } from '../types';
+import { formatBookTitle, formatAuthorName } from './coverService';
 
 const STORAGE_KEYS = {
   BOOKS: 'deez_books_books',
@@ -6,6 +7,8 @@ const STORAGE_KEYS = {
   READING_DATES: 'deez_books_reading_dates',
   YEARLY_GOAL: 'deez_books_yearly_goal',
   DISCOVERY_QUOTES: 'deez_books_discovery_quotes',
+  ONBOARDED: 'deez_books_onboarded',
+  LIBRARY_TIP_DISMISSED: 'deez_books_library_tip_dismissed',
 };
 
 // Generates high-quality gradient colors for book covers
@@ -132,8 +135,7 @@ export const storageService = {
   getBooks(): Book[] {
     const raw = localStorage.getItem(STORAGE_KEYS.BOOKS);
     if (!raw) {
-      this.saveBooks(DEFAULT_BOOKS);
-      return DEFAULT_BOOKS;
+      return [];
     }
     return JSON.parse(raw);
   },
@@ -145,8 +147,7 @@ export const storageService = {
   getQuotes(): Quote[] {
     const raw = localStorage.getItem(STORAGE_KEYS.QUOTES);
     if (!raw) {
-      this.saveQuotes(DEFAULT_QUOTES);
-      return DEFAULT_QUOTES;
+      return [];
     }
     return JSON.parse(raw);
   },
@@ -155,13 +156,20 @@ export const storageService = {
     localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify(quotes));
   },
 
-  addBook(title: string, author: string, status: 'reading' | 'finished' | 'to-read' = 'reading', coverColor?: string): Book {
+  addBook(
+    title: string,
+    author: string,
+    status: 'reading' | 'finished' | 'to-read' = 'reading',
+    options?: { coverColor?: string; coverUrl?: string; totalPages?: number }
+  ): Book {
     const books = this.getBooks();
     const newBook: Book = {
       id: `book-${Date.now()}`,
-      title,
-      author,
-      coverColor: coverColor || getRandomCoverGradient(),
+      title: formatBookTitle(title),
+      author: formatAuthorName(author),
+      coverColor: options?.coverColor || getRandomCoverGradient(),
+      coverUrl: options?.coverUrl,
+      totalPages: options?.totalPages,
       createdAt: Date.now(),
       status,
       startDate: status === 'reading' ? getLocalDateString() : undefined,
@@ -220,11 +228,7 @@ export const storageService = {
   getReadingHistory(): string[] {
     const raw = localStorage.getItem(STORAGE_KEYS.READING_DATES);
     if (!raw) {
-      const today = getLocalDateString();
-      const yesterday = getLocalDateString(new Date(Date.now() - 24 * 60 * 60 * 1000));
-      const initial = [yesterday, today];
-      this.saveReadingHistory(initial);
-      return initial;
+      return [];
     }
     return JSON.parse(raw);
   },
@@ -364,18 +368,38 @@ export const storageService = {
     localStorage.setItem(STORAGE_KEYS.DISCOVERY_QUOTES, String(enabled));
   },
 
+  hasCompletedOnboarding(): boolean {
+    return localStorage.getItem(STORAGE_KEYS.ONBOARDED) === 'true';
+  },
+
+  setOnboardingCompleted(completed: boolean): void {
+    localStorage.setItem(STORAGE_KEYS.ONBOARDED, String(completed));
+  },
+
+  isLibraryTipDismissed(): boolean {
+    return localStorage.getItem(STORAGE_KEYS.LIBRARY_TIP_DISMISSED) === 'true';
+  },
+
+  setLibraryTipDismissed(dismissed: boolean): void {
+    localStorage.setItem(STORAGE_KEYS.LIBRARY_TIP_DISMISSED, String(dismissed));
+  },
+
   resetToStarter(): void {
+    const year = new Date().getFullYear();
     localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.READING_DATES, JSON.stringify([]));
-    localStorage.setItem(STORAGE_KEYS.YEARLY_GOAL, '12');
+    localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
+    this.setOnboardingCompleted(false);
+    this.setLibraryTipDismissed(false);
   },
 
   resetToTestData(): void {
-    localStorage.removeItem(STORAGE_KEYS.BOOKS);
-    localStorage.removeItem(STORAGE_KEYS.QUOTES);
-    localStorage.removeItem(STORAGE_KEYS.READING_DATES);
-    localStorage.removeItem(STORAGE_KEYS.YEARLY_GOAL);
+    const year = new Date().getFullYear();
+    this.saveBooks(DEFAULT_BOOKS);
+    this.saveQuotes(DEFAULT_QUOTES);
+    localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
+    this.setOnboardingCompleted(true);
     const dates = [];
     const today = new Date();
     for (let i = 0; i < 5; i++) {
@@ -383,7 +407,7 @@ export const storageService = {
       d.setDate(today.getDate() - i);
       dates.push(getLocalDateString(d));
     }
-    localStorage.setItem(STORAGE_KEYS.READING_DATES, JSON.stringify(dates));
+    this.saveReadingHistory(dates);
   }
 };
 

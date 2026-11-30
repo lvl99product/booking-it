@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { Book, Quote } from '../types';
 import { storageService, getLocalDateString } from '../services/storage';
-import { fetchBookMetadata } from '../services/coverService';
+import { fetchBookMetadata, formatBookTitle, formatAuthorName } from '../services/coverService';
 
 interface ToastMessage {
   id: string;
@@ -37,7 +37,12 @@ interface AppContextValue {
   dismissConfirm: () => void;
 
   // Book operations
-  addBook: (title: string, author: string, status: 'reading' | 'to-read') => Book;
+  addBook: (
+    title: string,
+    author: string,
+    status: 'reading' | 'to-read',
+    initialMeta?: { coverUrl?: string; totalPages?: number }
+  ) => Book;
   updateBook: (book: Book) => void;
   deleteBook: (bookId: string) => void;
 
@@ -60,9 +65,17 @@ interface AppContextValue {
   handleExport: () => void;
   handleImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
 
-  // Preferences
+  // Preferences, Onboarding & Celebrations
   showDiscoveryQuotes: boolean;
   toggleDiscoveryQuotes: () => void;
+  showOnboarding: boolean;
+  completeOnboarding: () => void;
+  openOnboarding: () => void;
+  libraryTipDismissed: boolean;
+  dismissLibraryTip: () => void;
+  celebratingBookId: string | null;
+  celebrateFinishedBook: (bookId: string) => void;
+  dismissCelebration: () => void;
 
   // Test data triggers
   resetToStarter: () => void;
@@ -81,6 +94,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [showDiscoveryQuotes, setShowDiscoveryQuotes] = useState<boolean>(() =>
     storageService.getDiscoveryQuotesEnabled()
   );
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
+  const [libraryTipDismissed, setLibraryTipDismissed] = useState<boolean>(() =>
+    storageService.isLibraryTipDismissed()
+  );
+  const [celebratingBookId, setCelebratingBookId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmOptions, setConfirmOptions] = useState<ConfirmOptions | null>(null);
   const attemptedMetadataIdsRef = useRef<Set<string>>(new Set());
@@ -94,16 +112,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const backfillMissingMetadata = useCallback(async (targetBooks: Book[]) => {
     for (const b of targetBooks) {
-      if ((b.coverUrl && b.totalPages) || attemptedMetadataIdsRef.current.has(b.id)) continue;
+      const formattedTitle = formatBookTitle(b.title);
+      const formattedAuthor = formatAuthorName(b.author);
+      const needsCaseFix = formattedTitle !== b.title || formattedAuthor !== b.author;
+
+      if (needsCaseFix) {
+        const current = storageService.getBooks().find(item => item.id === b.id);
+        if (current) {
+          storageService.updateBook({
+            ...current,
+            title: formatBookTitle(current.title),
+            author: formatAuthorName(current.author),
+          });
+          setBooks(storageService.getBooks());
+        }
+      }
+
+      if ((b.coverUrl && b.totalPages && !needsCaseFix) || attemptedMetadataIdsRef.current.has(b.id)) continue;
       attemptedMetadataIdsRef.current.add(b.id);
-      const { coverUrl, totalPages } = await fetchBookMetadata(b.title, b.author);
-      if (coverUrl || totalPages) {
+      const { coverUrl, totalPages, canonicalTitle, canonicalAuthor } = await fetchBookMetadata(b.title, b.author);
+      if (coverUrl || totalPages || canonicalTitle || canonicalAuthor) {
         const latest = storageService.getBooks().find(item => item.id === b.id);
         if (latest) {
           const nextCover = latest.coverUrl || coverUrl;
           const nextPages = latest.totalPages || totalPages;
-          if (nextCover !== latest.coverUrl || nextPages !== latest.totalPages) {
-            storageService.updateBook({ ...latest, coverUrl: nextCover, totalPages: nextPages });
+          const nextTitle = canonicalTitle || formatBookTitle(latest.title);
+          const nextAuthor = canonicalAuthor || formatAuthorName(latest.author);
+          if (
+            nextCover !== latest.coverUrl ||
+            nextPages !== latest.totalPages ||
+            nextTitle !== latest.title ||
+            nextAuthor !== latest.author
+          ) {
+            storageService.updateBook({
+              ...latest,
+              title: nextTitle,
+              author: nextAuthor,
+              coverUrl: nextCover,
+              totalPages: nextPages,
+            });
             setBooks(storageService.getBooks());
           }
         }
@@ -117,6 +164,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setQuotes(storageService.getQuotes());
     setYearlyGoal(storageService.getGoal(new Date().getFullYear()));
     syncReadingActivity();
+    if (!storageService.hasCompletedOnboarding() && initialBooks.length === 0) {
+      setShowOnboarding(true);
+    }
     backfillMissingMetadata(initialBooks);
   }, [backfillMissingMetadata, syncReadingActivity]);
 
@@ -140,26 +190,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setConfirmOptions(null);
   }, []);
 
-  const addBook = useCallback((title: string, author: string, status: 'reading' | 'to-read'): Book => {
-    const book = storageService.addBook(title, author, status);
+  const addBook = useCallback((
+    title: string,
+    author: string,
+    status: 'reading' | 'to-read',
+    initialMeta?: { coverUrl?: string; totalPages?: number }
+  ): Book => {
+    // Convert medium search thumbnail (-M.jpg) to high-res cover (-L.jpg) if applicable
+    const hiResCover = initialMeta?.coverUrl?.replace(/-M\.jpg(\?default=false)?$/, '-L.jpg?default=false');
+    const book = storageService.addBook(title, author, status, {
+      coverUrl: hiResCover,
+      totalPages: initialMeta?.totalPages,
+    });
+    storageService.setOnboardingCompleted(true);
     setBooks(storageService.getBooks());
     syncReadingActivity();
 
-    // Background fetch book cover and total page count
+    // Background fetch canonical metadata, cover, and page count
     attemptedMetadataIdsRef.current.add(book.id);
-    fetchBookMetadata(title, author).then(({ coverUrl, totalPages }) => {
-      if (coverUrl || totalPages) {
-        const latest = storageService.getBooks().find(item => item.id === book.id);
-        if (latest) {
-          storageService.updateBook({
-            ...latest,
-            coverUrl: latest.coverUrl || coverUrl,
-            totalPages: latest.totalPages || totalPages,
-          });
-          setBooks(storageService.getBooks());
+    if (!hiResCover || !initialMeta?.totalPages) {
+      fetchBookMetadata(title, author).then(({ coverUrl, totalPages, canonicalTitle, canonicalAuthor }) => {
+        if (coverUrl || totalPages || canonicalTitle || canonicalAuthor) {
+          const latest = storageService.getBooks().find(item => item.id === book.id);
+          if (latest) {
+            storageService.updateBook({
+              ...latest,
+              title: canonicalTitle || latest.title,
+              author: canonicalAuthor || latest.author,
+              coverUrl: latest.coverUrl || coverUrl,
+              totalPages: latest.totalPages || totalPages,
+            });
+            setBooks(storageService.getBooks());
+          }
         }
-      }
-    });
+      });
+    }
 
     return book;
   }, [syncReadingActivity]);
@@ -244,6 +309,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const result = event.target?.result as string;
         const success = storageService.importData(result);
         if (success) {
+          storageService.setOnboardingCompleted(true);
+          setShowOnboarding(false);
           setBooks(storageService.getBooks());
           setQuotes(storageService.getQuotes());
           syncReadingActivity();
@@ -264,6 +331,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, [showToast]);
 
+  const completeOnboarding = useCallback(() => {
+    storageService.setOnboardingCompleted(true);
+    setShowOnboarding(false);
+  }, []);
+
+  const openOnboarding = useCallback(() => {
+    setShowOnboarding(true);
+  }, []);
+
+  const dismissLibraryTip = useCallback(() => {
+    storageService.setLibraryTipDismissed(true);
+    setLibraryTipDismissed(true);
+  }, []);
+
+  const celebrateFinishedBook = useCallback((bookId: string) => {
+    setCelebratingBookId(bookId);
+  }, []);
+
+  const dismissCelebration = useCallback(() => {
+    setCelebratingBookId(null);
+  }, []);
+
   const resetToStarter = useCallback(() => {
     attemptedMetadataIdsRef.current.clear();
     storageService.resetToStarter();
@@ -273,6 +362,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setYearlyGoal(12);
     setHasLoggedToday(false);
     setReadingDates([]);
+    setLibraryTipDismissed(false);
+    setCelebratingBookId(null);
+    setShowOnboarding(true);
     showToast('App reset to clean starter state');
   }, [showToast]);
 
@@ -283,8 +375,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBooks(loadedBooks);
     setQuotes(storageService.getQuotes());
     setYearlyGoal(storageService.getGoal(new Date().getFullYear()));
+    setShowOnboarding(false);
     syncReadingActivity();
-    showToast('Loaded demo test data (5-day streak)');
+    showToast('Loaded sample library (5-day streak)');
     backfillMissingMetadata(loadedBooks);
   }, [showToast, backfillMissingMetadata, syncReadingActivity]);
 
@@ -299,6 +392,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       getBookById, getQuotesByBook,
       handleExport, handleImport,
       showDiscoveryQuotes, toggleDiscoveryQuotes,
+      showOnboarding, completeOnboarding, openOnboarding,
+      libraryTipDismissed, dismissLibraryTip,
+      celebratingBookId, celebrateFinishedBook, dismissCelebration,
       resetToStarter, resetToTestData,
     }}>
       {children}

@@ -18,7 +18,7 @@ interface ProgressDrawerProps {
 }
 
 export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawerProps) {
-  const { updateBook, logReadingToday, showToast } = useAppContext();
+  const { updateBook, logReadingToday, celebrateFinishedBook, showToast } = useAppContext();
 
   const [currentPageStr, setCurrentPageStr] = useState(
     book.currentPage !== undefined ? String(book.currentPage) : ''
@@ -35,33 +35,30 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const parsedCurrent = currentPageStr.trim() === '' ? undefined : parseInt(currentPageStr, 10);
+  const parsedCurrent =
+    currentPageStr.trim() === '' ? 0 : parseInt(currentPageStr, 10) || 0;
   const parsedTotal = totalPagesStr.trim() === '' ? undefined : parseInt(totalPagesStr, 10);
 
   const computedPercent =
-    parsedCurrent !== undefined && parsedTotal && parsedTotal > 0
+    parsedTotal && parsedTotal > 0
       ? Math.min(100, Math.max(0, Math.round((parsedCurrent / parsedTotal) * 100)))
       : null;
 
   const isAtEnd = Boolean(
-    parsedTotal && parsedTotal > 0 && parsedCurrent !== undefined && parsedCurrent >= parsedTotal
+    parsedTotal && parsedTotal > 0 && parsedCurrent >= parsedTotal
   );
 
   const bumpPages = (delta: number) => {
-    const base = parsedCurrent ?? 0;
-    const rawNext = Math.max(0, base + delta);
+    const rawNext = Math.max(0, parsedCurrent + delta);
     const next = parsedTotal && parsedTotal > 0 ? Math.min(parsedTotal, rawNext) : rawNext;
     setCurrentPageStr(String(next));
   };
 
   const buildUpdatedBook = (markFinished: boolean): Book => {
     const nextTotalPages = parsedTotal && parsedTotal > 0 ? parsedTotal : undefined;
-    const clampedCurrent =
-      parsedCurrent !== undefined
-        ? nextTotalPages
-          ? Math.min(nextTotalPages, Math.max(0, parsedCurrent))
-          : Math.max(0, parsedCurrent)
-        : undefined;
+    const clampedCurrent = nextTotalPages
+      ? Math.min(nextTotalPages, Math.max(0, parsedCurrent))
+      : Math.max(0, parsedCurrent);
 
     if (markFinished) {
       return {
@@ -82,18 +79,14 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
 
   const handleSave = (e: React.FormEvent, markFinished = false) => {
     e.preventDefault();
-    if (parsedCurrent === undefined && !markFinished) {
-      showToast('Enter a page number to update progress', 'error');
-      return;
-    }
 
     const updated = buildUpdatedBook(markFinished);
     updateBook(updated);
-    const newlyLogged = logReadingToday(true);
+    const newlyLogged = (updated.currentPage ?? 0) > 0 ? logReadingToday(true) : false;
 
     if (markFinished) {
-      showToast(`Finished "${book.title}"`);
       onClose();
+      celebrateFinishedBook(updated.id);
       onMarkFinished?.(updated);
       return;
     }
@@ -140,7 +133,7 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                placeholder="e.g. 142"
+                placeholder="0"
                 value={currentPageStr}
                 onChange={e => setCurrentPageStr(e.target.value.replace(/\D/g, '').slice(0, 5))}
                 onFocus={e => e.target.select()}

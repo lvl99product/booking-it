@@ -5,6 +5,9 @@ import { HighlightsTab } from './components/HighlightsTab';
 import { LibraryTab } from './components/LibraryTab';
 import { ToastContainer } from './components/Toast';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { OnboardingModal } from './components/OnboardingModal';
+import { BookFinishedModal } from './components/BookFinishedModal';
+import { BookDetailDrawer } from './components/BookDetailDrawer';
 
 // ---- SVG Icons ----
 const HomeIcon = () => (
@@ -67,19 +70,31 @@ const ResetIcon = () => (
   </svg>
 );
 
+const GuideIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+  </svg>
+);
+
 type TabId = 'home' | 'highlights' | 'library';
 
 function AppShell() {
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editingBookId, setEditingBookId] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const {
+    books,
     handleExport, handleImport,
     showDiscoveryQuotes, toggleDiscoveryQuotes,
+    openOnboarding,
     resetToStarter, resetToTestData,
   } = useAppContext();
+
+  const editingBook = editingBookId ? books.find(b => b.id === editingBookId) || null : null;
 
   // Scroll to top on tab change
   useEffect(() => {
@@ -238,6 +253,18 @@ function AppShell() {
                 role="menuitem"
                 className="header-menu-item"
                 onClick={() => {
+                  openOnboarding();
+                  setMenuOpen(false);
+                }}
+              >
+                <GuideIcon />
+                <span>Replay walkthrough</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="header-menu-item"
+                onClick={() => {
                   resetToTestData();
                   setMenuOpen(false);
                 }}
@@ -285,6 +312,14 @@ function AppShell() {
 
       <ToastContainer />
       <ConfirmDialog />
+      <OnboardingModal />
+      <BookFinishedModal onEditDetails={id => setEditingBookId(id)} />
+      {editingBook && (
+        <BookDetailDrawer
+          book={editingBook}
+          onClose={() => setEditingBookId(null)}
+        />
+      )}
     </div>
   );
 }

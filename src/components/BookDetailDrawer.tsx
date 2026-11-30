@@ -5,6 +5,7 @@ import { useAppContext } from '../context/AppContext';
 import { StarRating } from './StarRating';
 import { BookCover } from './BookCover';
 import { getLocalDateString } from '../services/storage';
+import { formatBookTitle, formatAuthorName } from '../services/coverService';
 
 const XIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -39,8 +40,10 @@ function formatReadingDuration(startDate?: string, endDate?: string): string | n
 }
 
 export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
-  const { updateBook, deleteBook, getQuotesByBook, showConfirm, showToast } = useAppContext();
+  const { updateBook, deleteBook, getQuotesByBook, showConfirm, showToast, celebrateFinishedBook } = useAppContext();
 
+  const [editTitle, setEditTitle] = useState(book.title);
+  const [editAuthor, setEditAuthor] = useState(book.author);
   const [editStatus, setEditStatus] = useState<'reading' | 'finished' | 'to-read'>(book.status);
   const [editStartDate, setEditStartDate] = useState(book.startDate || '');
   const [editEndDate, setEditEndDate] = useState(book.endDate || '');
@@ -50,6 +53,8 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
   const [editTotalPages, setEditTotalPages] = useState(book.totalPages !== undefined ? String(book.totalPages) : '');
 
   useEffect(() => {
+    setEditTitle(book.title);
+    setEditAuthor(book.author);
     setEditStatus(book.status);
     setEditStartDate(book.startDate || '');
     setEditEndDate(book.endDate || '');
@@ -64,15 +69,25 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editTitle.trim() || !editAuthor.trim()) {
+      showToast('Title and author cannot be empty', 'error');
+      return;
+    }
     const parsedTotal = editTotalPages.trim() ? parseInt(editTotalPages, 10) : undefined;
-    const parsedCurrent = editCurrentPage.trim() ? parseInt(editCurrentPage, 10) : undefined;
+    const parsedCurrent = editCurrentPage.trim() === ''
+      ? (editStatus === 'reading' ? 0 : undefined)
+      : parseInt(editCurrentPage, 10);
     const validTotal = parsedTotal && parsedTotal > 0 ? parsedTotal : undefined;
     const validCurrent = parsedCurrent !== undefined && !isNaN(parsedCurrent)
       ? (validTotal ? Math.min(validTotal, Math.max(0, parsedCurrent)) : Math.max(0, parsedCurrent))
       : undefined;
 
+    const justFinished = book.status !== 'finished' && editStatus === 'finished';
+
     updateBook({
       ...book,
+      title: formatBookTitle(editTitle),
+      author: formatAuthorName(editAuthor),
       status: editStatus,
       startDate: editStartDate || undefined,
       endDate: editStatus === 'finished' ? (editEndDate || getLocalDateString()) : undefined,
@@ -81,8 +96,12 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
       totalPages: validTotal,
       currentPage: editStatus === 'finished' ? (validTotal ?? validCurrent) : validCurrent,
     });
-    showToast('Book updated');
     onClose();
+    if (justFinished) {
+      celebrateFinishedBook(book.id);
+    } else {
+      showToast('Book updated');
+    }
   };
 
   const handleDelete = () => {
@@ -132,6 +151,31 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
 
         {/* Tabs & Form */}
         <form onSubmit={handleSave} className="drawer-detail-form">
+          <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: 'var(--space-10)', marginBottom: 'var(--space-14)' }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="edit-book-title" className="form-label">Title</label>
+              <input
+                id="edit-book-title"
+                type="text"
+                className="form-input"
+                value={editTitle}
+                onChange={e => setEditTitle(e.target.value)}
+                required
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="edit-book-author" className="form-label">Author</label>
+              <input
+                id="edit-book-author"
+                type="text"
+                className="form-input"
+                value={editAuthor}
+                onChange={e => setEditAuthor(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
           <div className="form-group">
             <label className="form-label">Reading Status</label>
             <div className="status-toggle-group" style={{ marginBottom: 'var(--space-12)' }}>
@@ -191,7 +235,7 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                placeholder="e.g. 142"
+                placeholder="0"
                 className="form-input"
                 disabled={editStatus === 'to-read'}
                 value={editCurrentPage}

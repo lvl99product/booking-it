@@ -10,11 +10,12 @@ const BookmarkIcon = () => (
 );
 
 const ShuffleIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="16 3 21 3 21 8" />
-    <line x1="4" y1="20" x2="21" y2="3" />
-    <polyline points="21 16 21 21 16 21" />
-    <line x1="15" y1="15" x2="21" y2="21" />
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="18 3 21 6 18 9" />
+    <polyline points="18 15 21 18 18 21" />
+    <path d="M3 6h4.5c3.5 0 5.5 12 9 12H21" />
+    <path d="M3 18h4.5c1.5 0 2.7-2 3.8-4.4" />
+    <path d="M14.2 9.6C15.2 7.5 16.3 6 17.5 6H21" />
   </svg>
 );
 

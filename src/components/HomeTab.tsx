@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { useAppContext } from '../context/AppContext';
 import { DailyQuote } from './DailyQuote';
 import { AddBookDrawer } from './AddBookDrawer';
+import { AddHighlightDrawer } from './AddHighlightDrawer';
 import { BookCover } from './BookCover';
 import { BookDetailDrawer } from './BookDetailDrawer';
 import { ProgressDrawer } from './ProgressDrawer';
@@ -85,11 +85,11 @@ function formatStartedAgo(startDate?: string): string | null {
 export function HomeTab() {
   const {
     books, streak, yearlyGoal, hasLoggedToday, readingDates,
-    saveGoal, toggleReadingToday, addQuote, showToast, addBook, updateBook,
+    saveGoal, toggleReadingToday, showToast, updateBook,
   } = useAppContext();
 
   const [showAddBook, setShowAddBook] = useState(false);
-  const [showScribe, setShowScribe] = useState(false);
+  const [highlightTarget, setHighlightTarget] = useState<{ bookId?: string; page?: number } | null>(null);
   const [progressBookId, setProgressBookId] = useState<string | null>(null);
   const [detailBookId, setDetailBookId] = useState<string | null>(null);
 
@@ -99,7 +99,6 @@ export function HomeTab() {
 
   // Active book pagination & swiping states
   const activeBooks = useMemo(() => books.filter(b => b.status === 'reading'), [books]);
-  const otherBooks = useMemo(() => books.filter(b => b.status !== 'reading'), [books]);
   const [activeBookIndex, setActiveBookIndex] = useState(0);
 
   const [touchStart, setTouchStart] = useState<number | null>(null);
@@ -167,7 +166,6 @@ export function HomeTab() {
   const progressBook = progressBookId ? books.find(b => b.id === progressBookId) || null : null;
   const detailBook = detailBookId ? books.find(b => b.id === detailBookId) || null : null;
 
-  // Celebratory feedback trigger
   const [triggerStreakPop, setTriggerStreakPop] = useState(false);
 
   useEffect(() => {
@@ -177,33 +175,6 @@ export function HomeTab() {
       return () => clearTimeout(timer);
     }
   }, [hasLoggedToday]);
-
-  // Highlight form
-  const [scribeText, setScribeText] = useState('');
-  const [scribeBookId, setScribeBookId] = useState('');
-  const [scribePage, setScribePage] = useState('');
-  const [scribeChapter, setScribeChapter] = useState('');
-  const [scribeNotes, setScribeNotes] = useState('');
-  const [scribeTags, setScribeTags] = useState('');
-  const [showScribeDetails, setShowScribeDetails] = useState(false);
-  const [newBookTitle, setNewBookTitle] = useState('');
-  const [newBookAuthor, setNewBookAuthor] = useState('');
-
-  useEffect(() => {
-    if (!showScribe) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowScribe(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showScribe]);
-
-  const openHighlightDrawer = (preferredBookId?: string, prefillPage?: number) => {
-    const defaultBookId = preferredBookId || activeBook?.id || books[0]?.id || '';
-    setScribeBookId(defaultBookId);
-    setScribePage(prefillPage !== undefined && prefillPage > 0 ? String(prefillPage) : '');
-    setShowScribe(true);
-  };
 
   const currentYear = new Date().getFullYear();
   const finishedThisYear = books.filter(b =>
@@ -229,48 +200,6 @@ export function HomeTab() {
   const handleLogReading = () => {
     if (!canLogReading) return;
     toggleReadingToday();
-  };
-
-  const handleHighlightSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!scribeText.trim()) return;
-
-    let targetBookId = scribeBookId;
-    if (scribeBookId === 'create-new') {
-      if (!newBookTitle.trim() || !newBookAuthor.trim()) {
-        showToast('Enter both book title and author', 'error');
-        return;
-      }
-      const nb = addBook(newBookTitle.trim(), newBookAuthor.trim(), 'reading');
-      targetBookId = nb.id;
-      setNewBookTitle('');
-      setNewBookAuthor('');
-    }
-
-    if (!targetBookId) {
-      showToast('Select a book for this highlight', 'error');
-      return;
-    }
-
-    addQuote({
-      bookId: targetBookId,
-      text: scribeText.trim(),
-      chapter: scribeChapter.trim() || undefined,
-      page: scribePage.trim() || undefined,
-      notes: scribeNotes.trim() || undefined,
-      tags: scribeTags.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
-      isFavorite: false,
-    });
-
-    setScribeText('');
-    setScribePage('');
-    setScribeChapter('');
-    setScribeNotes('');
-    setScribeTags('');
-    setShowScribeDetails(false);
-    setShowScribe(false);
-    setScribeBookId(targetBookId);
-    showToast('Highlight saved');
   };
 
   const activeProgress = activeBook ? getBookProgress(activeBook) : null;
@@ -381,7 +310,7 @@ export function HomeTab() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => openHighlightDrawer(activeBook.id, activeBook.currentPage)}
+                  onClick={() => setHighlightTarget({ bookId: activeBook.id, page: activeBook.currentPage })}
                   className="btn-primary cr-action-btn"
                 >
                   Add highlight
@@ -592,7 +521,6 @@ export function HomeTab() {
         <ProgressDrawer
           book={progressBook}
           onClose={() => setProgressBookId(null)}
-          onMarkFinished={finished => setDetailBookId(finished.id)}
         />
       )}
 
@@ -605,119 +533,12 @@ export function HomeTab() {
       )}
 
       {/* Add Highlight Drawer */}
-      {showScribe && createPortal(
-        <div
-          className="drawer-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="scribe-drawer-title"
-          onClick={() => setShowScribe(false)}
-        >
-          <div className="drawer-content" onClick={e => e.stopPropagation()}>
-            <div className="drawer-handle" />
-            <div className="drawer-header">
-              <div>
-                <h3 id="scribe-drawer-title" className="drawer-title">Add highlight</h3>
-                <p className="drawer-subtitle">Save a passage from your reading</p>
-              </div>
-              <button type="button" onClick={() => setShowScribe(false)} className="drawer-close-btn" aria-label="Close">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form onSubmit={handleHighlightSubmit}>
-              <div className="form-group">
-                <label htmlFor="scribe-text" className="form-label">Passage</label>
-                <textarea
-                  id="scribe-text"
-                  placeholder="Type or paste the passage..."
-                  value={scribeText}
-                  onChange={e => setScribeText(e.target.value)}
-                  className="form-textarea"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="scribe-book-select" className="form-label">Book</label>
-                <select
-                  id="scribe-book-select"
-                  value={scribeBookId}
-                  onChange={e => setScribeBookId(e.target.value)}
-                  className="form-select"
-                  required
-                >
-                  <option value="" disabled>Select a book...</option>
-                  {activeBooks.length > 0 && (
-                    <optgroup label="Currently reading">
-                      {activeBooks.map(b => (
-                        <option key={b.id} value={b.id}>{b.title} — {b.author}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {otherBooks.length > 0 && (
-                    <optgroup label="Other books">
-                      {otherBooks.map(b => (
-                        <option key={b.id} value={b.id}>{b.title} — {b.author}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <option value="create-new">+ Add new book...</option>
-                </select>
-              </div>
-
-              {scribeBookId === 'create-new' && (
-                <div className="new-book-inline glass-card">
-                  <div className="form-group">
-                    <label htmlFor="new-book-title-inline" className="form-label">Book title</label>
-                    <input id="new-book-title-inline" type="text" placeholder="e.g. Atomic Habits" value={newBookTitle} onChange={e => setNewBookTitle(e.target.value)} className="form-input" required={scribeBookId === 'create-new'} />
-                  </div>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label htmlFor="new-book-author-inline" className="form-label">Author</label>
-                    <input id="new-book-author-inline" type="text" placeholder="e.g. James Clear" value={newBookAuthor} onChange={e => setNewBookAuthor(e.target.value)} className="form-input" required={scribeBookId === 'create-new'} />
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowScribeDetails(!showScribeDetails)}
-                className="details-toggle-btn"
-              >
-                {showScribeDetails ? 'Hide details' : 'Add page, chapter & tags'}
-              </button>
-
-              <div className={`expandable-fields ${showScribeDetails ? 'show' : ''}`}>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label htmlFor="scribe-chapter" className="form-label">Chapter</label>
-                    <input id="scribe-chapter" type="text" placeholder="Chapter 4" value={scribeChapter} onChange={e => setScribeChapter(e.target.value)} className="form-input" />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="scribe-page" className="form-label">Page</label>
-                    <input id="scribe-page" type="text" placeholder="214" value={scribePage} onChange={e => setScribePage(e.target.value)} className="form-input" />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="scribe-thoughts" className="form-label">Reflection</label>
-                  <textarea id="scribe-thoughts" placeholder="Why did this stand out?" value={scribeNotes} onChange={e => setScribeNotes(e.target.value)} className="form-textarea scribe-notes-textarea" />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="scribe-tags" className="form-label">Tags (comma-separated)</label>
-                  <input id="scribe-tags" type="text" placeholder="habits, discipline" value={scribeTags} onChange={e => setScribeTags(e.target.value)} className="form-input" />
-                </div>
-              </div>
-
-              <div className="drawer-actions">
-                <button type="submit" className="btn-primary">Save highlight</button>
-                <button type="button" onClick={() => setShowScribe(false)} className="btn-secondary">Cancel</button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.querySelector('.app-container') || document.body
+      {highlightTarget && (
+        <AddHighlightDrawer
+          initialBookId={highlightTarget.bookId}
+          initialPage={highlightTarget.page}
+          onClose={() => setHighlightTarget(null)}
+        />
       )}
     </>
   );
