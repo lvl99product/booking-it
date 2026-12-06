@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import type { Book, Quote } from '../types';
+import type { Book, BookStatus, Quote } from '../types';
 import { storageService, getLocalDateString } from '../services/storage';
 import { fetchBookMetadata, formatBookTitle, formatAuthorName } from '../services/coverService';
 
@@ -21,10 +21,8 @@ interface AppContextValue {
   // Data
   books: Book[];
   quotes: Quote[];
-  streak: number;
+  dailyPages: Record<string, number>;
   yearlyGoal: number;
-  hasLoggedToday: boolean;
-  readingDates: string[];
 
   // Toast
   toasts: ToastMessage[];
@@ -40,8 +38,8 @@ interface AppContextValue {
   addBook: (
     title: string,
     author: string,
-    status: 'reading' | 'to-read',
-    initialMeta?: { coverUrl?: string; totalPages?: number }
+    status: BookStatus,
+    initialMeta?: { coverUrl?: string; totalPages?: number; endDate?: string }
   ) => Book;
   updateBook: (book: Book) => void;
   deleteBook: (bookId: string) => void;
@@ -54,8 +52,6 @@ interface AppContextValue {
 
   // Goal
   saveGoal: (target: number) => void;
-  logReadingToday: (silent?: boolean) => boolean;
-  toggleReadingToday: () => void;
 
   // Data helpers
   getBookById: (id: string) => Book | undefined;
@@ -87,10 +83,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [books, setBooks] = useState<Book[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [streak, setStreak] = useState(0);
+  const [dailyPages, setDailyPages] = useState<Record<string, number>>({});
   const [yearlyGoal, setYearlyGoal] = useState(12);
-  const [hasLoggedToday, setHasLoggedToday] = useState(false);
-  const [readingDates, setReadingDates] = useState<string[]>([]);
   const [showDiscoveryQuotes, setShowDiscoveryQuotes] = useState<boolean>(() =>
     storageService.getDiscoveryQuotesEnabled()
   );
@@ -102,13 +96,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmOptions, setConfirmOptions] = useState<ConfirmOptions | null>(null);
   const attemptedMetadataIdsRef = useRef<Set<string>>(new Set());
-
-  const syncReadingActivity = useCallback(() => {
-    const history = storageService.getReadingHistory();
-    setReadingDates(history);
-    setStreak(storageService.getStreak());
-    setHasLoggedToday(history.includes(getLocalDateString()));
-  }, []);
 
   const backfillMissingMetadata = useCallback(async (targetBooks: Book[]) => {
     for (const b of targetBooks) {
@@ -162,13 +149,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const initialBooks = storageService.getBooks();
     setBooks(initialBooks);
     setQuotes(storageService.getQuotes());
+    setDailyPages(storageService.getDailyPages());
     setYearlyGoal(storageService.getGoal(new Date().getFullYear()));
-    syncReadingActivity();
     if (!storageService.hasCompletedOnboarding() && initialBooks.length === 0) {
       setShowOnboarding(true);
     }
     backfillMissingMetadata(initialBooks);
-  }, [backfillMissingMetadata, syncReadingActivity]);
+  }, [backfillMissingMetadata]);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
     const id = `toast-${Date.now()}`;
@@ -193,18 +180,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addBook = useCallback((
     title: string,
     author: string,
-    status: 'reading' | 'to-read',
-    initialMeta?: { coverUrl?: string; totalPages?: number }
+    status: BookStatus,
+    initialMeta?: { coverUrl?: string; totalPages?: number; endDate?: string }
   ): Book => {
     // Convert medium search thumbnail (-M.jpg) to high-res cover (-L.jpg) if applicable
     const hiResCover = initialMeta?.coverUrl?.replace(/-M\.jpg(\?default=false)?$/, '-L.jpg?default=false');
     const book = storageService.addBook(title, author, status, {
       coverUrl: hiResCover,
       totalPages: initialMeta?.totalPages,
+      endDate: initialMeta?.endDate,
     });
     storageService.setOnboardingCompleted(true);
     setBooks(storageService.getBooks());
-    syncReadingActivity();
 
     // Background fetch canonical metadata, cover, and page count
     attemptedMetadataIdsRef.current.add(book.id);
@@ -227,9 +214,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     return book;
-  }, [syncReadingActivity]);
+  }, []);
 
   const updateBook = useCallback((book: Book) => {
+    const prev = storageService.getBooks().find(b => b.id === book.id);
+    if (book.currentPage !== undefined) {
+      const prevPage = prev?.currentPage ?? 0;
+      const delta = book.currentPage - prevPage;
+      if (delta > 0) {
+        storageService.addPagesReadToday(delta);
+        setDailyPages(storageService.getDailyPages());
+      }
+    }
     storageService.updateBook(book);
     setBooks(storageService.getBooks());
   }, []);
@@ -243,9 +239,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addQuote = useCallback((data: Omit<Quote, 'id' | 'createdAt'>): Quote => {
     const quote = storageService.addQuote(data);
     setQuotes(storageService.getQuotes());
-    syncReadingActivity();
     return quote;
-  }, [syncReadingActivity]);
+  }, []);
 
   const updateQuote = useCallback((quote: Quote) => {
     storageService.updateQuote(quote);
@@ -266,25 +261,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storageService.saveGoal(new Date().getFullYear(), target);
     setYearlyGoal(target);
   }, []);
-
-  const logReadingToday = useCallback((silent = false): boolean => {
-    const logged = storageService.logReadingToday();
-    syncReadingActivity();
-    if (logged && !silent) {
-      showToast('Reading logged for today');
-    }
-    return logged;
-  }, [showToast, syncReadingActivity]);
-
-  const toggleReadingToday = useCallback(() => {
-    const isLoggedNow = storageService.toggleReadingToday();
-    syncReadingActivity();
-    if (isLoggedNow) {
-      showToast('Reading logged for today');
-    } else {
-      showToast('Log removed for today');
-    }
-  }, [showToast, syncReadingActivity]);
 
   const getBookById = useCallback((id: string) => books.find(b => b.id === id), [books]);
 
@@ -313,20 +289,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setShowOnboarding(false);
           setBooks(storageService.getBooks());
           setQuotes(storageService.getQuotes());
-          syncReadingActivity();
+          setDailyPages(storageService.getDailyPages());
           showToast('Data imported successfully!');
         } else {
           showToast('Failed to import — check the JSON file.', 'error');
         }
       };
     }
-  }, [showToast, syncReadingActivity]);
+  }, [showToast]);
 
   const toggleDiscoveryQuotes = useCallback(() => {
     setShowDiscoveryQuotes(prev => {
       const next = !prev;
       storageService.setDiscoveryQuotesEnabled(next);
-      showToast(next ? 'Discovery quotes turned on' : 'Discovery quotes turned off');
+      showToast(next ? 'Discovery & highlights turned on' : 'Discovery & highlights turned off');
       return next;
     });
   }, [showToast]);
@@ -358,10 +334,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storageService.resetToStarter();
     setBooks([]);
     setQuotes([]);
-    setStreak(0);
+    setDailyPages({});
     setYearlyGoal(12);
-    setHasLoggedToday(false);
-    setReadingDates([]);
     setLibraryTipDismissed(false);
     setCelebratingBookId(null);
     setShowOnboarding(true);
@@ -374,21 +348,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const loadedBooks = storageService.getBooks();
     setBooks(loadedBooks);
     setQuotes(storageService.getQuotes());
+    setDailyPages(storageService.getDailyPages());
     setYearlyGoal(storageService.getGoal(new Date().getFullYear()));
     setShowOnboarding(false);
-    syncReadingActivity();
-    showToast('Loaded sample library (5-day streak)');
+    showToast('Loaded sample library');
     backfillMissingMetadata(loadedBooks);
-  }, [showToast, backfillMissingMetadata, syncReadingActivity]);
+  }, [showToast, backfillMissingMetadata]);
 
   return (
     <AppContext.Provider value={{
-      books, quotes, streak, yearlyGoal, hasLoggedToday, readingDates,
+      books, quotes, dailyPages, yearlyGoal,
       toasts, showToast, dismissToast,
       confirmOptions, showConfirm, dismissConfirm,
       addBook, updateBook, deleteBook,
       addQuote, updateQuote, deleteQuote, toggleFavorite,
-      saveGoal, logReadingToday, toggleReadingToday,
+      saveGoal,
       getBookById, getQuotesByBook,
       handleExport, handleImport,
       showDiscoveryQuotes, toggleDiscoveryQuotes,

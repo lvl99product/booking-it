@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import type { Book } from '../types';
+import type { Book, BookStatus } from '../types';
 import { useAppContext } from '../context/AppContext';
 import { StarRating } from './StarRating';
 import { BookCover } from './BookCover';
-import { getLocalDateString } from '../services/storage';
+import { getLocalDateString, parseCalendarDate } from '../services/storage';
 import { formatBookTitle, formatAuthorName } from '../services/coverService';
+import { FEATURES } from '../config/features';
 
 const XIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -25,10 +26,20 @@ interface BookDetailDrawerProps {
   onClose: () => void;
 }
 
+const DETAIL_STATUS_OPTIONS: { value: BookStatus; label: string }[] = [
+  { value: 'to-read', label: 'Want to read' },
+  { value: 'reading', label: 'Reading now' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'abandoned', label: 'Abandoned' },
+];
+
 function formatReadingDuration(startDate?: string, endDate?: string): string | null {
-  if (!startDate) return null;
-  const start = new Date(startDate);
-  const end = endDate ? new Date(endDate) : new Date();
+  const s = parseCalendarDate(startDate);
+  if (!s) return null;
+  const start = new Date(s.year, s.month - 1, s.day);
+  const e = parseCalendarDate(endDate);
+  const now = new Date();
+  const end = e ? new Date(e.year, e.month - 1, e.day) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
   if (days < 1) return 'Less than a day';
   if (days === 1) return '1 day';
@@ -44,7 +55,7 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
 
   const [editTitle, setEditTitle] = useState(book.title);
   const [editAuthor, setEditAuthor] = useState(book.author);
-  const [editStatus, setEditStatus] = useState<'reading' | 'finished' | 'to-read'>(book.status);
+  const [editStatus, setEditStatus] = useState<BookStatus>(book.status);
   const [editStartDate, setEditStartDate] = useState(book.startDate || '');
   const [editEndDate, setEditEndDate] = useState(book.endDate || '');
   const [editRating, setEditRating] = useState(book.rating || 0);
@@ -64,8 +75,15 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
     setEditTotalPages(book.totalPages !== undefined ? String(book.totalPages) : '');
   }, [book]);
 
+  const handleStatusChange = (nextStatus: BookStatus) => {
+    setEditStatus(nextStatus);
+    if (nextStatus === 'completed') {
+      setEditEndDate(prev => prev || getLocalDateString());
+    }
+  };
+
   const bookQuotes = getQuotesByBook(book.id);
-  const duration = formatReadingDuration(editStartDate, editStatus === 'finished' ? editEndDate : undefined);
+  const duration = formatReadingDuration(editStartDate, editStatus === 'completed' ? editEndDate : undefined);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,7 +100,7 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
       ? (validTotal ? Math.min(validTotal, Math.max(0, parsedCurrent)) : Math.max(0, parsedCurrent))
       : undefined;
 
-    const justFinished = book.status !== 'finished' && editStatus === 'finished';
+    const justFinished = book.status !== 'completed' && editStatus === 'completed';
 
     updateBook({
       ...book,
@@ -90,11 +108,11 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
       author: formatAuthorName(editAuthor),
       status: editStatus,
       startDate: editStartDate || undefined,
-      endDate: editStatus === 'finished' ? (editEndDate || getLocalDateString()) : undefined,
-      rating: editStatus === 'finished' ? editRating : undefined,
+      endDate: editStatus === 'completed' ? (editEndDate || getLocalDateString()) : undefined,
+      rating: editStatus === 'completed' ? editRating : undefined,
       thoughts: editThoughts || undefined,
       totalPages: validTotal,
-      currentPage: editStatus === 'finished' ? (validTotal ?? validCurrent) : validCurrent,
+      currentPage: editStatus === 'completed' ? (validTotal ?? validCurrent) : validCurrent,
     });
     onClose();
     if (justFinished) {
@@ -107,7 +125,10 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
   const handleDelete = () => {
     showConfirm({
       title: 'Remove Book?',
-      message: `"${book.title}" and all ${bookQuotes.length} associated highlight${bookQuotes.length !== 1 ? 's' : ''} will be permanently deleted.`,
+      message:
+        FEATURES.HIGHLIGHTS_ENABLED && bookQuotes.length > 0
+          ? `"${book.title}" and all ${bookQuotes.length} associated highlight${bookQuotes.length !== 1 ? 's' : ''} will be permanently deleted.`
+          : `"${book.title}" will be permanently removed from your library.`,
       confirmLabel: 'Remove Book',
       isDanger: true,
       onConfirm: () => {
@@ -136,9 +157,9 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
             <div className="drawer-header-info">
               <h3 id="book-detail-title" className="drawer-title">{book.title}</h3>
               <p className="drawer-subtitle">by {book.author}</p>
-              {duration && editStatus !== 'to-read' && (
+              {duration && editStatus !== 'to-read' && editStatus !== 'abandoned' && (
                 <p className="drawer-reading-duration">
-                  {editStatus === 'finished' ? 'Read in ' : 'Reading for '}
+                  {editStatus === 'completed' ? 'Read in ' : 'Reading for '}
                   <strong>{duration}</strong>
                 </p>
               )}
@@ -178,28 +199,18 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
 
           <div className="form-group">
             <label className="form-label">Reading Status</label>
-            <div className="status-toggle-group" style={{ marginBottom: 'var(--space-12)' }}>
-              <button
-                type="button"
-                onClick={() => setEditStatus('to-read')}
-                className={`status-toggle-btn ${editStatus === 'to-read' ? 'active' : ''}`}
-              >
-                Want to read
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditStatus('reading')}
-                className={`status-toggle-btn ${editStatus === 'reading' ? 'active' : ''}`}
-              >
-                Reading now
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditStatus('finished')}
-                className={`status-toggle-btn ${editStatus === 'finished' ? 'active' : ''}`}
-              >
-                Finished
-              </button>
+            <div className="status-toggle-group status-toggle-group--quad" role="group" aria-label="Reading Status" style={{ marginBottom: 'var(--space-12)' }}>
+              {DETAIL_STATUS_OPTIONS.map(option => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => handleStatusChange(option.value)}
+                  className={`status-toggle-btn status-toggle-btn--${option.value} ${editStatus === option.value ? 'active' : ''}`}
+                  aria-pressed={editStatus === option.value}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -208,6 +219,7 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
               <label htmlFor="edit-start-date" className="form-label">Date Started</label>
               <input
                 id="edit-start-date"
+                name="startDate"
                 type="date"
                 className="form-input"
                 value={editStartDate}
@@ -218,10 +230,11 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
               <label htmlFor="edit-end-date" className="form-label">Date Finished</label>
               <input
                 id="edit-end-date"
+                name="endDate"
                 type="date"
                 className="form-input"
                 value={editEndDate}
-                disabled={editStatus !== 'finished'}
+                disabled={editStatus !== 'completed'}
                 onChange={e => setEditEndDate(e.target.value)}
               />
             </div>
@@ -257,7 +270,7 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
             </div>
           </div>
 
-          {editStatus === 'finished' && (
+          {editStatus === 'completed' && (
             <div className="form-group">
               <label className="form-label">My Rating</label>
               <div style={{ display: 'flex', gap: 'var(--space-6)', color: 'var(--text-secondary)' }}>
@@ -285,27 +298,29 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
         </form>
 
         {/* Quotes Section */}
-        <div className="drawer-quotes-section">
-          <h4 className="drawer-section-title">Saved Highlights ({bookQuotes.length})</h4>
-          {bookQuotes.length > 0 ? (
-            <div className="drawer-quotes-list">
-              {bookQuotes.map(quote => (
-                <div key={quote.id} className="drawer-quote-item">
-                  <p className="drawer-quote-text">“{quote.text}”</p>
-                  {(quote.chapter || quote.page || quote.notes) && (
-                    <div className="drawer-quote-meta">
-                      {quote.chapter && <span className="drawer-quote-loc">Ch. {quote.chapter}</span>}
-                      {quote.page && <span className="drawer-quote-loc">Pg. {quote.page}</span>}
-                      {quote.notes && <p className="drawer-quote-notes">{quote.notes}</p>}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="drawer-quotes-empty">No highlights saved for this book yet.</p>
-          )}
-        </div>
+        {FEATURES.HIGHLIGHTS_ENABLED && (
+          <div className="drawer-quotes-section">
+            <h4 className="drawer-section-title">Saved Highlights ({bookQuotes.length})</h4>
+            {bookQuotes.length > 0 ? (
+              <div className="drawer-quotes-list">
+                {bookQuotes.map(quote => (
+                  <div key={quote.id} className="drawer-quote-item">
+                    <p className="drawer-quote-text">“{quote.text}”</p>
+                    {(quote.chapter || quote.page || quote.notes) && (
+                      <div className="drawer-quote-meta">
+                        {quote.chapter && <span className="drawer-quote-loc">Ch. {quote.chapter}</span>}
+                        {quote.page && <span className="drawer-quote-loc">Pg. {quote.page}</span>}
+                        {quote.notes && <p className="drawer-quote-notes">{quote.notes}</p>}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="drawer-quotes-empty">No highlights saved for this book yet.</p>
+            )}
+          </div>
+        )}
 
         {/* Danger zone */}
         <div className="drawer-danger-zone">

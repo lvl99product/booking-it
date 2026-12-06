@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import type { BookStatus } from '../types';
 import { useAppContext } from '../context/AppContext';
+import { getLocalDateString } from '../services/storage';
+import { FEATURES } from '../config/features';
 import {
   searchBookCatalog,
   formatBookTitle,
@@ -15,9 +18,11 @@ const BookOpenIcon = () => (
   </svg>
 );
 
-const FlameIcon = () => (
+const ChartBarIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+    <line x1="18" y1="20" x2="18" y2="10" />
+    <line x1="12" y1="20" x2="12" y2="4" />
+    <line x1="6" y1="20" x2="6" y2="14" />
   </svg>
 );
 
@@ -62,7 +67,8 @@ export function OnboardingModal() {
   // Step 3: Add first book state
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
-  const [status, setStatus] = useState<'reading' | 'to-read'>('reading');
+  const [status, setStatus] = useState<BookStatus>('reading');
+  const [endDate, setEndDate] = useState('');
   const [suggestions, setSuggestions] = useState<BookSearchSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -78,6 +84,7 @@ export function OnboardingModal() {
       setTitle('');
       setAuthor('');
       setStatus('reading');
+      setEndDate('');
       setSuggestions([]);
       setShowDropdown(false);
       setSelectedMeta(undefined);
@@ -174,6 +181,13 @@ export function OnboardingModal() {
     }
   };
 
+  const handleStatusChange = (nextStatus: BookStatus) => {
+    setStatus(nextStatus);
+    if (nextStatus === 'completed') {
+      setEndDate(prev => prev || getLocalDateString());
+    }
+  };
+
   const handleFinishWithBook = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !author.trim()) {
@@ -182,7 +196,10 @@ export function OnboardingModal() {
     }
     const formattedTitle = formatBookTitle(title);
     const formattedAuthor = formatAuthorName(author);
-    const created = addBook(formattedTitle, formattedAuthor, status, selectedMeta);
+    const created = addBook(formattedTitle, formattedAuthor, status, {
+      ...selectedMeta,
+      endDate: status === 'completed' ? (endDate || getLocalDateString()) : undefined,
+    });
     completeOnboarding();
     showToast(`"${created.title}" is now on your shelf`);
   };
@@ -234,11 +251,11 @@ export function OnboardingModal() {
 
               <div className="onboarding-feature-item">
                 <div className="onboarding-feature-icon onboarding-feature-icon--crimson">
-                  <FlameIcon />
+                  <ChartBarIcon />
                 </div>
                 <div>
-                  <h3>Build a reading rhythm</h3>
-                  <p>Set a yearly book target and check off your weekly reading streak in one tap.</p>
+                  <h3>See your reading pace</h3>
+                  <p>Track daily pages each week, view your 4-week heatmap, and follow your yearly book goal.</p>
                 </div>
               </div>
 
@@ -247,8 +264,17 @@ export function OnboardingModal() {
                   <BookmarkIcon />
                 </div>
                 <div>
-                  <h3>Keep passages that stick</h3>
-                  <p>Save highlights with chapters, pages, reflections, and tags you can search anytime.</p>
+                  {FEATURES.HIGHLIGHTS_ENABLED ? (
+                    <>
+                      <h3>Keep passages that stick</h3>
+                      <p>Save highlights with chapters, pages, reflections, and tags you can search anytime.</p>
+                    </>
+                  ) : (
+                    <>
+                      <h3>Organize your library</h3>
+                      <p>Filter shelves by status, rate completed reads, and keep personal notes for every book.</p>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -447,23 +473,55 @@ export function OnboardingModal() {
 
             <div className="form-group">
               <label className="form-label">Shelf</label>
-              <div className="status-toggle-group" role="group" aria-label="Initial reading status">
+              <div className="status-toggle-group status-toggle-group--quad" role="group" aria-label="Initial reading status">
                 <button
                   type="button"
-                  onClick={() => setStatus('reading')}
-                  className={`status-toggle-btn ${status === 'reading' ? 'active' : ''}`}
+                  onClick={() => handleStatusChange('reading')}
+                  className={`status-toggle-btn status-toggle-btn--reading ${status === 'reading' ? 'active' : ''}`}
+                  aria-pressed={status === 'reading'}
                 >
                   Reading now
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStatus('to-read')}
-                  className={`status-toggle-btn ${status === 'to-read' ? 'active' : ''}`}
+                  onClick={() => handleStatusChange('to-read')}
+                  className={`status-toggle-btn status-toggle-btn--to-read ${status === 'to-read' ? 'active' : ''}`}
+                  aria-pressed={status === 'to-read'}
                 >
                   Want to read
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleStatusChange('completed')}
+                  className={`status-toggle-btn status-toggle-btn--completed ${status === 'completed' ? 'active' : ''}`}
+                  aria-pressed={status === 'completed'}
+                >
+                  Completed
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleStatusChange('abandoned')}
+                  className={`status-toggle-btn status-toggle-btn--abandoned ${status === 'abandoned' ? 'active' : ''}`}
+                  aria-pressed={status === 'abandoned'}
+                >
+                  Abandoned
+                </button>
               </div>
             </div>
+
+            {status === 'completed' && (
+              <div className="form-group">
+                <label htmlFor="onboarding-end-date" className="form-label">Date Finished</label>
+                <input
+                  id="onboarding-end-date"
+                  name="endDate"
+                  type="date"
+                  className="form-input"
+                  value={endDate}
+                  onChange={e => setEndDate(e.target.value)}
+                />
+              </div>
+            )}
 
             <div className="onboarding-actions onboarding-actions--row">
               <button

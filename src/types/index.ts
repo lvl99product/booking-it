@@ -1,3 +1,5 @@
+export type BookStatus = 'reading' | 'completed' | 'to-read' | 'abandoned';
+
 export interface Book {
   id: string;
   title: string;
@@ -5,7 +7,7 @@ export interface Book {
   coverColor: string; // Hex code or CSS gradient string for visual book cover
   coverUrl?: string;  // URL to external book cover image
   createdAt: number;
-  status: 'reading' | 'finished' | 'to-read';
+  status: BookStatus;
   startDate?: string; // YYYY-MM-DD
   endDate?: string;   // YYYY-MM-DD
   rating?: number;    // 0 to 5 stars

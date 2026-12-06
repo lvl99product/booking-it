@@ -18,7 +18,7 @@ interface ProgressDrawerProps {
 }
 
 export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawerProps) {
-  const { updateBook, logReadingToday, celebrateFinishedBook, showToast } = useAppContext();
+  const { updateBook, celebrateFinishedBook, showToast } = useAppContext();
 
   const [currentPageStr, setCurrentPageStr] = useState(
     book.currentPage !== undefined ? String(book.currentPage) : ''
@@ -63,7 +63,7 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
     if (markFinished) {
       return {
         ...book,
-        status: 'finished',
+        status: 'completed',
         endDate: book.endDate || getLocalDateString(),
         totalPages: nextTotalPages,
         currentPage: nextTotalPages ?? clampedCurrent,
@@ -82,7 +82,6 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
 
     const updated = buildUpdatedBook(markFinished);
     updateBook(updated);
-    const newlyLogged = (updated.currentPage ?? 0) > 0 ? logReadingToday(true) : false;
 
     if (markFinished) {
       onClose();
@@ -91,7 +90,7 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
       return;
     }
 
-    showToast(newlyLogged ? 'Progress saved and day logged' : 'Reading progress updated');
+    showToast('Reading progress updated');
     onClose();
   };
 

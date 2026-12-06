@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import type { BookStatus } from '../types';
+import { BOOK_STATUS_META } from '../services/storage';
 
 interface BookCoverProps {
   coverColor: string;
@@ -8,7 +10,7 @@ interface BookCoverProps {
   size?: 'mini' | 'medium' | 'large';
   quoteCount?: number;
   rating?: number;
-  status?: 'reading' | 'finished' | 'to-read';
+  status?: BookStatus;
 }
 
 export function BookCover({ coverColor, coverUrl, title, author, size = 'large', quoteCount, rating, status }: BookCoverProps) {
@@ -76,9 +78,7 @@ export function BookCover({ coverColor, coverUrl, title, author, size = 'large',
           className={`book-status-badge book-status-badge--${status}`}
           style={{ zIndex: 1 }}
         >
-          {status === 'reading' && 'Reading'}
-          {status === 'finished' && 'Finished'}
-          {status === 'to-read' && 'Want to read'}
+          {BOOK_STATUS_META[status].shortLabel}
         </span>
       )}
 

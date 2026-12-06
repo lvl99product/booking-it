@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppContext } from '../context/AppContext';
 import { BookCover } from './BookCover';
+import { FEATURES } from '../config/features';
 import { StarRating } from './StarRating';
 
 const CheckCircleIcon = () => (
@@ -75,7 +76,7 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
 
   const currentYear = new Date().getFullYear();
   const finishedThisYear = books.filter(
-    b => b.status === 'finished' && b.endDate?.startsWith(currentYear.toString())
+    b => b.status === 'completed' && b.endDate?.startsWith(currentYear.toString())
   ).length;
   const goalPct = Math.min(100, Math.round((finishedThisYear / (yearlyGoal || 1)) * 100));
   const durationLabel = formatFinishDuration(book.startDate, book.endDate);
@@ -84,7 +85,9 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
   const summaryBits = [
     durationLabel,
     book.totalPages ? `${book.totalPages} pages` : null,
-    highlightCount > 0 ? `${highlightCount} highlight${highlightCount === 1 ? '' : 's'}` : null,
+    FEATURES.HIGHLIGHTS_ENABLED && highlightCount > 0
+      ? `${highlightCount} highlight${highlightCount === 1 ? '' : 's'}`
+      : null,
   ].filter(Boolean);
 
   const handleSave = (e: React.FormEvent) => {

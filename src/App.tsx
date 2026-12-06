@@ -8,6 +8,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { OnboardingModal } from './components/OnboardingModal';
 import { BookFinishedModal } from './components/BookFinishedModal';
 import { BookDetailDrawer } from './components/BookDetailDrawer';
+import { FEATURES } from './config/features';
 
 // ---- SVG Icons ----
 const HomeIcon = () => (
@@ -171,7 +172,9 @@ function AppShell() {
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'home', label: 'Home', icon: <HomeIcon /> },
-    { id: 'highlights', label: 'Highlights', icon: <HighlightsIcon /> },
+    ...(FEATURES.HIGHLIGHTS_ENABLED
+      ? [{ id: 'highlights' as const, label: 'Highlights', icon: <HighlightsIcon /> }]
+      : []),
     { id: 'library', label: 'Library', icon: <LibraryIcon /> },
   ];
 
@@ -205,24 +208,28 @@ function AppShell() {
 
           {menuOpen && (
             <div className="header-menu-popover" role="menu">
-              <div className="header-menu-label">Preferences</div>
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={showDiscoveryQuotes}
-                className="header-menu-item header-menu-toggle"
-                onClick={toggleDiscoveryQuotes}
-              >
-                <span className="header-menu-toggle-text">
-                  <span>Discovery quotes</span>
-                  <small>Suggest books to read</small>
-                </span>
-                <span className={`toggle-pill ${showDiscoveryQuotes ? 'on' : ''}`} aria-hidden="true">
-                  <span className="toggle-pill-thumb" />
-                </span>
-              </button>
+              {FEATURES.HIGHLIGHTS_ENABLED && (
+                <>
+                  <div className="header-menu-label">Preferences</div>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={showDiscoveryQuotes}
+                    className="header-menu-item header-menu-toggle"
+                    onClick={toggleDiscoveryQuotes}
+                  >
+                    <span className="header-menu-toggle-text">
+                      <span>Discovery &amp; highlights</span>
+                      <small>Show on Home &amp; Highlights</small>
+                    </span>
+                    <span className={`toggle-pill ${showDiscoveryQuotes ? 'on' : ''}`} aria-hidden="true">
+                      <span className="toggle-pill-thumb" />
+                    </span>
+                  </button>
 
-              <div className="header-menu-divider" />
+                  <div className="header-menu-divider" />
+                </>
+              )}
               <div className="header-menu-label">Backup</div>
               <button
                 type="button"
@@ -291,7 +298,7 @@ function AppShell() {
 
       <main className="main-content" ref={mainRef}>
         {activeTab === 'home' && <HomeTab />}
-        {activeTab === 'highlights' && <HighlightsTab />}
+        {FEATURES.HIGHLIGHTS_ENABLED && activeTab === 'highlights' && <HighlightsTab />}
         {activeTab === 'library' && <LibraryTab />}
       </main>
 

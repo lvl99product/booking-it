@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import type { BookStatus } from '../types';
 import { useAppContext } from '../context/AppContext';
+import { getLocalDateString } from '../services/storage';
 import {
   searchBookCatalog,
   formatBookTitle,
@@ -21,16 +23,26 @@ const BookStubIcon = () => (
 );
 
 interface AddBookDrawerProps {
-  initialStatus?: 'reading' | 'to-read';
+  initialStatus?: BookStatus;
   onClose: () => void;
   onAdded?: (bookId: string) => void;
 }
+
+const STATUS_OPTIONS: { value: BookStatus; label: string }[] = [
+  { value: 'to-read', label: 'Want to read' },
+  { value: 'reading', label: 'Reading now' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'abandoned', label: 'Abandoned' },
+];
 
 export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: AddBookDrawerProps) {
   const { addBook, showToast } = useAppContext();
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
-  const [status, setStatus] = useState<'reading' | 'to-read'>(initialStatus);
+  const [status, setStatus] = useState<BookStatus>(initialStatus);
+  const [endDate, setEndDate] = useState<string>(() =>
+    initialStatus === 'completed' ? getLocalDateString() : ''
+  );
 
   const [suggestions, setSuggestions] = useState<BookSearchSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -112,12 +124,22 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
     }
   };
 
+  const handleStatusChange = (nextStatus: BookStatus) => {
+    setStatus(nextStatus);
+    if (nextStatus === 'completed') {
+      setEndDate(prev => prev || getLocalDateString());
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !author.trim()) return;
     const formattedTitle = formatBookTitle(title);
     const formattedAuthor = formatAuthorName(author);
-    const book = addBook(formattedTitle, formattedAuthor, status, selectedMeta);
+    const book = addBook(formattedTitle, formattedAuthor, status, {
+      ...selectedMeta,
+      endDate: status === 'completed' ? (endDate || getLocalDateString()) : undefined,
+    });
     showToast(`"${book.title}" added to your library`);
     onAdded?.(book.id);
     onClose();
@@ -238,23 +260,34 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
 
           <div className="form-group">
             <label className="form-label">Reading status</label>
-            <div className="status-toggle-group" role="group" aria-label="Reading status">
-              <button
-                type="button"
-                onClick={() => setStatus('to-read')}
-                className={`status-toggle-btn ${status === 'to-read' ? 'active' : ''}`}
-              >
-                Want to read
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatus('reading')}
-                className={`status-toggle-btn ${status === 'reading' ? 'active' : ''}`}
-              >
-                Reading now
-              </button>
+            <div className="status-toggle-group status-toggle-group--quad" role="group" aria-label="Reading status">
+              {STATUS_OPTIONS.map(option => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => handleStatusChange(option.value)}
+                  className={`status-toggle-btn status-toggle-btn--${option.value} ${status === option.value ? 'active' : ''}`}
+                  aria-pressed={status === option.value}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {status === 'completed' && (
+            <div className="form-group">
+              <label htmlFor="add-book-end-date" className="form-label">Date Finished</label>
+              <input
+                id="add-book-end-date"
+                name="endDate"
+                type="date"
+                className="form-input"
+                value={endDate}
+                onChange={e => setEndDate(e.target.value)}
+              />
+            </div>
+          )}
 
           <div className="drawer-actions">
             <button type="submit" className="btn-primary">Add book</button>

@@ -1,28 +1,18 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { DailyQuote } from './DailyQuote';
+import { ReadingGraphCard } from './ReadingGraphCard';
 import { AddBookDrawer } from './AddBookDrawer';
 import { AddHighlightDrawer } from './AddHighlightDrawer';
 import { BookCover } from './BookCover';
 import { BookDetailDrawer } from './BookDetailDrawer';
 import { ProgressDrawer } from './ProgressDrawer';
-import { getLocalDateString, getBookProgress } from '../services/storage';
-
-const FlameIcon = ({ className, size = 16 }: { className?: string; size?: number }) => (
-  <svg className={className} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-  </svg>
-);
+import { getLocalDateString, getBookProgress, parseCalendarDate } from '../services/storage';
+import { FEATURES } from '../config/features';
 
 const EditIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-  </svg>
-);
-
-const CheckIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="20 6 9 17 4 12" />
   </svg>
 );
 
@@ -39,39 +29,10 @@ const BookOpenIcon = () => (
   </svg>
 );
 
-const WEEKDAY_LABELS = [
-  { short: 'M', full: 'Monday' },
-  { short: 'T', full: 'Tuesday' },
-  { short: 'W', full: 'Wednesday' },
-  { short: 'T', full: 'Thursday' },
-  { short: 'F', full: 'Friday' },
-  { short: 'S', full: 'Saturday' },
-  { short: 'S', full: 'Sunday' },
-];
-
-function getCurrentWeekDays() {
-  const now = new Date();
-  const todayStr = getLocalDateString(now);
-  const dayOffset = (now.getDay() + 6) % 7;
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
-
-  return WEEKDAY_LABELS.map((meta, idx) => {
-    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
-    const dateStr = getLocalDateString(d);
-    return {
-      ...meta,
-      dateStr,
-      isToday: dateStr === todayStr,
-      isFuture: dateStr > todayStr,
-    };
-  });
-}
-
 function formatStartedAgo(startDate?: string): string | null {
-  if (!startDate) return null;
-  const parts = startDate.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return null;
-  const start = new Date(parts[0], parts[1] - 1, parts[2]);
+  const parsed = parseCalendarDate(startDate);
+  if (!parsed) return null;
+  const start = new Date(parsed.year, parsed.month - 1, parsed.day);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.max(0, Math.round((today.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
@@ -84,8 +45,8 @@ function formatStartedAgo(startDate?: string): string | null {
 
 export function HomeTab() {
   const {
-    books, streak, yearlyGoal, hasLoggedToday, readingDates,
-    saveGoal, toggleReadingToday, showToast, updateBook,
+    books, yearlyGoal, showDiscoveryQuotes,
+    saveGoal, showToast, updateBook,
   } = useAppContext();
 
   const [showAddBook, setShowAddBook] = useState(false);
@@ -166,25 +127,11 @@ export function HomeTab() {
   const progressBook = progressBookId ? books.find(b => b.id === progressBookId) || null : null;
   const detailBook = detailBookId ? books.find(b => b.id === detailBookId) || null : null;
 
-  const [triggerStreakPop, setTriggerStreakPop] = useState(false);
-
-  useEffect(() => {
-    if (hasLoggedToday) {
-      setTriggerStreakPop(true);
-      const timer = setTimeout(() => setTriggerStreakPop(false), 400);
-      return () => clearTimeout(timer);
-    }
-  }, [hasLoggedToday]);
-
   const currentYear = new Date().getFullYear();
   const finishedThisYear = books.filter(b =>
-    b.status === 'finished' && b.endDate?.startsWith(currentYear.toString())
+    b.status === 'completed' && b.endDate?.startsWith(currentYear.toString())
   ).length;
   const goalPct = Math.min(100, Math.round((finishedThisYear / (yearlyGoal || 1)) * 100));
-
-  const weekDays = useMemo(() => getCurrentWeekDays(), []);
-  const readingDateSet = useMemo(() => new Set(readingDates), [readingDates]);
-  const canLogReading = activeBooks.length > 0;
 
   const handleGoalSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,11 +142,6 @@ export function HomeTab() {
     }
     saveGoal(parsed);
     setIsEditingGoal(false);
-  };
-
-  const handleLogReading = () => {
-    if (!canLogReading) return;
-    toggleReadingToday();
   };
 
   const activeProgress = activeBook ? getBookProgress(activeBook) : null;
@@ -304,17 +246,19 @@ export function HomeTab() {
                 <button
                   type="button"
                   onClick={() => setProgressBookId(activeBook.id)}
-                  className="btn-secondary cr-action-btn"
+                  className={`${FEATURES.HIGHLIGHTS_ENABLED ? 'btn-secondary' : 'btn-primary'} cr-action-btn`}
                 >
                   Update progress
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setHighlightTarget({ bookId: activeBook.id, page: activeBook.currentPage })}
-                  className="btn-primary cr-action-btn"
-                >
-                  Add highlight
-                </button>
+                {FEATURES.HIGHLIGHTS_ENABLED && (
+                  <button
+                    type="button"
+                    onClick={() => setHighlightTarget({ bookId: activeBook.id, page: activeBook.currentPage })}
+                    className="btn-primary cr-action-btn"
+                  >
+                    Add highlight
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -374,7 +318,9 @@ export function HomeTab() {
                 <div className="currently-reading-empty-icon"><BookOpenIcon /></div>
                 <div className="currently-reading-empty-title">Start your reading log</div>
                 <p className="currently-reading-empty-sub">
-                  Add a book you are reading to track progress and daily streaks.
+                  {FEATURES.HIGHLIGHTS_ENABLED
+                    ? 'Add a book you are reading to track progress and save highlights.'
+                    : 'Add a book you are reading to track your progress and reading pace.'}
                 </p>
                 <button
                   type="button"
@@ -388,7 +334,7 @@ export function HomeTab() {
           })()
         )}
 
-        {/* 2. Consolidated Goal & Streak Card */}
+        {/* 2. Yearly Reading Goal Card */}
         <div className="glass-card home-progress-card">
           <div className="home-goal-section">
             <div className="home-goal-header">
@@ -431,7 +377,7 @@ export function HomeTab() {
                 <div className="home-goal-progress-label">
                   <span className="home-goal-count">
                     {finishedThisYear} of {yearlyGoal}
-                    <span className="home-goal-of">books finished</span>
+                    <span className="home-goal-of">books completed</span>
                   </span>
                   <span className="home-goal-pct">{goalPct}%</span>
                 </div>
@@ -448,53 +394,15 @@ export function HomeTab() {
               </>
             )}
           </div>
-
-          <div className="home-streak-strip">
-            <div className="home-streak-top-row">
-              <div className={`home-streak-badge ${triggerStreakPop ? 'animate-streak-pop' : ''}`}>
-                <FlameIcon className={`home-streak-flame ${triggerStreakPop ? 'animate-flame-pop' : ''}`} size={16} />
-                <span className="home-streak-num">{streak}</span>
-                <span className="home-streak-text">day streak</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogReading}
-                disabled={!canLogReading}
-                className={`log-reading-pill ${hasLoggedToday && canLogReading ? 'logged' : ''}`}
-                title={canLogReading ? (hasLoggedToday ? 'Remove today reading log' : 'Log reading today') : 'Add a currently reading book to log a day'}
-                aria-label={canLogReading ? (hasLoggedToday ? 'Remove today reading log' : 'Log reading today') : 'Log reading unavailable until you have a currently reading book'}
-                aria-pressed={canLogReading && hasLoggedToday}
-              >
-                {hasLoggedToday && canLogReading && <CheckIcon />}
-                <span>{hasLoggedToday && canLogReading ? 'Logged today' : 'Log day'}</span>
-              </button>
-            </div>
-
-            <div className="week-dots" role="list" aria-label="This week's reading activity">
-              {weekDays.map(day => {
-                const isLogged = readingDateSet.has(day.dateStr);
-                return (
-                  <div
-                    key={day.dateStr}
-                    role="listitem"
-                    className={`week-dot-item ${isLogged ? 'logged' : ''} ${day.isToday ? 'today' : ''} ${day.isFuture ? 'future' : ''}`}
-                    aria-label={`${day.full}: ${isLogged ? 'read' : 'not logged'}`}
-                    title={`${day.full}: ${isLogged ? 'Logged' : 'Not logged'}`}
-                  >
-                    <span className="week-dot-circle" />
-                    <span className="week-dot-label">{day.short}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
-        {/* 3. Quiet Editorial Daily Highlight */}
-        <DailyQuote />
+        {/* 3. Switchable Reading Activity Graph (Week / Month / Year) */}
+        <ReadingGraphCard />
 
-        {/* 4. Single Secondary Action to Add a Book */}
+        {/* 4. Optional Book Discovery & Highlights (hidden by default) */}
+        {FEATURES.HIGHLIGHTS_ENABLED && showDiscoveryQuotes && <DailyQuote />}
+
+        {/* 5. Single Secondary Action to Add a Book */}
         {activeBooks.length > 0 && (
           <div className="home-footer-action">
             <button
@@ -533,7 +441,7 @@ export function HomeTab() {
       )}
 
       {/* Add Highlight Drawer */}
-      {highlightTarget && (
+      {FEATURES.HIGHLIGHTS_ENABLED && highlightTarget && (
         <AddHighlightDrawer
           initialBookId={highlightTarget.bookId}
           initialPage={highlightTarget.page}

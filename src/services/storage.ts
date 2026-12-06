@@ -1,15 +1,29 @@
-import type { Book, Quote } from '../types';
+import type { Book, BookStatus, Quote } from '../types';
 import { formatBookTitle, formatAuthorName } from './coverService';
 
 const STORAGE_KEYS = {
   BOOKS: 'deez_books_books',
   QUOTES: 'deez_books_quotes',
-  READING_DATES: 'deez_books_reading_dates',
+  DAILY_PAGES: 'deez_books_daily_pages',
   YEARLY_GOAL: 'deez_books_yearly_goal',
   DISCOVERY_QUOTES: 'deez_books_discovery_quotes',
   ONBOARDED: 'deez_books_onboarded',
   LIBRARY_TIP_DISMISSED: 'deez_books_library_tip_dismissed',
 };
+
+export const BOOK_STATUS_META: Record<BookStatus, { label: string; shortLabel: string }> = {
+  reading: { label: 'Reading now', shortLabel: 'Reading' },
+  'to-read': { label: 'Want to read', shortLabel: 'Want to read' },
+  completed: { label: 'Completed', shortLabel: 'Completed' },
+  abandoned: { label: 'Abandoned', shortLabel: 'Abandoned' },
+};
+
+export function normalizeBookStatus(status: unknown): BookStatus {
+  if (status === 'finished' || status === 'completed') return 'completed';
+  if (status === 'abandoned') return 'abandoned';
+  if (status === 'to-read') return 'to-read';
+  return 'reading';
+}
 
 // Generates high-quality gradient colors for book covers
 const BOOK_COVER_GRADIENTS = [
@@ -35,6 +49,50 @@ export function getLocalDateString(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function parseCalendarDate(dateStr?: string): { year: number; month: number; day: number } | null {
+  if (!dateStr) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { year, month, day };
+}
+
+export function formatCalendarDate(dateStr?: string): string | null {
+  const parsed = parseCalendarDate(dateStr);
+  if (!parsed) return null;
+  const local = new Date(parsed.year, parsed.month - 1, parsed.day);
+  return local.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function formatTimestampDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function getBookYear(book: Book): number {
+  if (book.status === 'completed') {
+    const finished = parseCalendarDate(book.endDate);
+    if (finished) return finished.year;
+  }
+  return new Date(book.createdAt).getFullYear();
+}
+
+export function getBookSortTimestamp(book: Book): number {
+  if (book.status === 'completed') {
+    const finished = parseCalendarDate(book.endDate);
+    if (finished) {
+      return new Date(finished.year, finished.month - 1, finished.day).getTime();
+    }
+  }
+  return book.createdAt;
+}
+
 export function getBookProgress(book: Book): { percent: number; label: string; hasPercent: boolean } | null {
   if (book.currentPage === undefined) return null;
   const current = Math.max(0, Math.round(book.currentPage));
@@ -45,44 +103,61 @@ export function getBookProgress(book: Book): { percent: number; label: string; h
   return { percent: 0, label: `Page ${current}`, hasPercent: false };
 }
 
-const DEFAULT_BOOKS: Book[] = [
-  {
-    id: 'book-1',
-    title: 'Atomic Habits',
-    author: 'James Clear',
-    coverColor: BOOK_COVER_GRADIENTS[1], // Terracotta Clay
-    createdAt: Date.now() - 30 * 24 * 60 * 60 * 1000,
-    status: 'reading',
-    startDate: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    currentPage: 112,
-    totalPages: 320,
-    thoughts: 'A systems-first approach to identity change and habit stacking. Highly actionable.'
-  },
-  {
-    id: 'book-2',
-    title: 'Meditations',
-    author: 'Marcus Aurelius',
-    coverColor: BOOK_COVER_GRADIENTS[0], // Sage / Forest Green
-    createdAt: Date.now() - 20 * 24 * 60 * 60 * 1000,
-    status: 'finished',
-    startDate: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    endDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    rating: 5,
-    thoughts: 'A gold standard of Stoic philosophy. Teaches me resilience, focus, and keeping perspective on outside events.'
-  },
-  {
-    id: 'book-3',
-    title: 'The Little Prince',
-    author: 'Antoine de Saint-Exupéry',
-    coverColor: BOOK_COVER_GRADIENTS[5], // Dusty Rose
-    createdAt: Date.now() - 10 * 24 * 60 * 60 * 1000,
-    status: 'finished',
-    startDate: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    endDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    rating: 4,
-    thoughts: 'A charming story filled with deep metaphors. The secret is that only with the heart can one see rightly.'
-  },
-];
+function buildDefaultBooks(): Book[] {
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const currentYear = new Date().getFullYear();
+  return [
+    {
+      id: 'book-1',
+      title: 'Atomic Habits',
+      author: 'James Clear',
+      coverColor: BOOK_COVER_GRADIENTS[1], // Terracotta Clay
+      createdAt: now - 30 * dayMs,
+      status: 'reading',
+      startDate: getLocalDateString(new Date(now - 4 * dayMs)),
+      currentPage: 112,
+      totalPages: 320,
+      thoughts: 'A systems-first approach to identity change and habit stacking. Highly actionable.'
+    },
+    {
+      id: 'book-2',
+      title: 'Meditations',
+      author: 'Marcus Aurelius',
+      coverColor: BOOK_COVER_GRADIENTS[0], // Sage / Forest Green
+      createdAt: now - 20 * dayMs,
+      status: 'completed',
+      startDate: getLocalDateString(new Date(now - 15 * dayMs)),
+      endDate: getLocalDateString(new Date(now - 2 * dayMs)),
+      rating: 5,
+      thoughts: 'A gold standard of Stoic philosophy. Teaches me resilience, focus, and keeping perspective on outside events.'
+    },
+    {
+      id: 'book-3',
+      title: 'The Little Prince',
+      author: 'Antoine de Saint-Exupéry',
+      coverColor: BOOK_COVER_GRADIENTS[5], // Dusty Rose
+      createdAt: now - 10 * dayMs,
+      status: 'completed',
+      startDate: getLocalDateString(new Date(now - 9 * dayMs)),
+      endDate: getLocalDateString(new Date(now - 7 * dayMs)),
+      rating: 4,
+      thoughts: 'A charming story filled with deep metaphors. The secret is that only with the heart can one see rightly.'
+    },
+    {
+      id: 'book-4',
+      title: 'Thinking, Fast and Slow',
+      author: 'Daniel Kahneman',
+      coverColor: BOOK_COVER_GRADIENTS[6], // Mineral Slate
+      createdAt: new Date(currentYear - 1, 9, 12).getTime(),
+      status: 'completed',
+      startDate: `${currentYear - 1}-09-18`,
+      endDate: `${currentYear - 1}-10-12`,
+      rating: 4,
+      thoughts: 'Dense but rewarding look at cognitive biases and decision making.'
+    },
+  ];
+}
 
 const DEFAULT_QUOTES: Quote[] = [
   {
@@ -131,13 +206,46 @@ const DEFAULT_QUOTES: Quote[] = [
   },
 ];
 
+function buildDefaultDailyPages(): Record<string, number> {
+  const now = new Date();
+  const sampleOffsets: Array<[number, number]> = [
+    [0, 32],
+    [1, 24],
+    [2, 41],
+    [4, 28],
+    [5, 19],
+    [7, 36],
+    [8, 22],
+    [10, 45],
+    [11, 18],
+    [13, 30],
+    [14, 15],
+    [16, 38],
+    [18, 26],
+    [20, 42],
+    [21, 16],
+    [23, 29],
+    [25, 34],
+  ];
+  const pages: Record<string, number> = {};
+  for (const [daysAgo, count] of sampleOffsets) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+    pages[getLocalDateString(d)] = count;
+  }
+  return pages;
+}
+
 export const storageService = {
   getBooks(): Book[] {
     const raw = localStorage.getItem(STORAGE_KEYS.BOOKS);
     if (!raw) {
       return [];
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw) as Array<Omit<Book, 'status'> & { status?: unknown }>;
+    return parsed.map(book => ({
+      ...book,
+      status: normalizeBookStatus(book.status),
+    }));
   },
 
   saveBooks(books: Book[]): void {
@@ -156,13 +264,45 @@ export const storageService = {
     localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify(quotes));
   },
 
+  getDailyPages(): Record<string, number> {
+    const raw = localStorage.getItem(STORAGE_KEYS.DAILY_PAGES);
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      const clean: Record<string, number> = {};
+      for (const [dateKey, val] of Object.entries(parsed)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
+          clean[dateKey] = Math.round(val);
+        }
+      }
+      return clean;
+    } catch {
+      return {};
+    }
+  },
+
+  saveDailyPages(dailyPages: Record<string, number>): void {
+    localStorage.setItem(STORAGE_KEYS.DAILY_PAGES, JSON.stringify(dailyPages));
+  },
+
+  addPagesReadToday(delta: number): Record<string, number> {
+    const pages = this.getDailyPages();
+    if (!Number.isFinite(delta) || delta <= 0) return pages;
+    const today = getLocalDateString();
+    pages[today] = (pages[today] || 0) + Math.round(delta);
+    this.saveDailyPages(pages);
+    return pages;
+  },
+
   addBook(
     title: string,
     author: string,
-    status: 'reading' | 'finished' | 'to-read' = 'reading',
-    options?: { coverColor?: string; coverUrl?: string; totalPages?: number }
+    status: BookStatus = 'reading',
+    options?: { coverColor?: string; coverUrl?: string; totalPages?: number; endDate?: string }
   ): Book {
     const books = this.getBooks();
+    const today = getLocalDateString();
     const newBook: Book = {
       id: `book-${Date.now()}`,
       title: formatBookTitle(title),
@@ -172,13 +312,11 @@ export const storageService = {
       totalPages: options?.totalPages,
       createdAt: Date.now(),
       status,
-      startDate: status === 'reading' ? getLocalDateString() : undefined,
+      startDate: status === 'reading' ? today : undefined,
+      endDate: status === 'completed' ? (options?.endDate || today) : undefined,
     };
     books.unshift(newBook);
     this.saveBooks(books);
-    if (status === 'reading') {
-      this.logReadingToday();
-    }
     return newBook;
   },
 
@@ -186,7 +324,10 @@ export const storageService = {
     const books = this.getBooks();
     const index = books.findIndex(b => b.id === updatedBook.id);
     if (index !== -1) {
-      books[index] = updatedBook;
+      books[index] = {
+        ...updatedBook,
+        status: normalizeBookStatus(updatedBook.status),
+      };
       this.saveBooks(books);
     }
   },
@@ -200,7 +341,6 @@ export const storageService = {
     };
     quotes.unshift(newQuote);
     this.saveQuotes(quotes);
-    this.logReadingToday();
     return newQuote;
   },
 
@@ -223,75 +363,6 @@ export const storageService = {
 
   saveGoal(year: number, target: number): void {
     localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, target.toString());
-  },
-
-  getReadingHistory(): string[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.READING_DATES);
-    if (!raw) {
-      return [];
-    }
-    return JSON.parse(raw);
-  },
-
-  saveReadingHistory(dates: string[]): void {
-    localStorage.setItem(STORAGE_KEYS.READING_DATES, JSON.stringify(dates));
-  },
-
-  logReadingToday(): boolean {
-    const history = this.getReadingHistory();
-    const today = getLocalDateString();
-    if (!history.includes(today)) {
-      history.push(today);
-      this.saveReadingHistory(history);
-      return true;
-    }
-    return false;
-  },
-
-  toggleReadingToday(): boolean {
-    const history = this.getReadingHistory();
-    const today = getLocalDateString();
-    if (history.includes(today)) {
-      const updated = history.filter(d => d !== today);
-      this.saveReadingHistory(updated);
-      return false;
-    } else {
-      history.push(today);
-      this.saveReadingHistory(history);
-      return true;
-    }
-  },
-
-  getStreak(): number {
-    const history = this.getReadingHistory();
-    if (history.length === 0) return 0;
-    
-    const sortedDates = [...new Set(history)].sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
-    
-    const todayStr = getLocalDateString();
-    const yesterdayStr = getLocalDateString(new Date(Date.now() - 24 * 60 * 60 * 1000));
-    
-    if (sortedDates[0] !== todayStr && sortedDates[0] !== yesterdayStr) {
-      return 0;
-    }
-    
-    let streak = 0;
-    let checkDate = new Date(sortedDates[0]);
-    
-    for (const dateStr of sortedDates) {
-      const date = new Date(dateStr);
-      const diffTime = Math.abs(checkDate.getTime() - date.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      
-      if (diffDays <= 1) {
-        streak++;
-        checkDate = date;
-      } else {
-        break;
-      }
-    }
-    
-    return streak;
   },
 
   deleteQuote(quoteId: string): void {
@@ -326,6 +397,7 @@ export const storageService = {
     const data = {
       books: this.getBooks(),
       quotes: this.getQuotes(),
+      dailyPages: this.getDailyPages(),
       version: '1.0',
       exportedAt: Date.now(),
     };
@@ -340,6 +412,7 @@ export const storageService = {
           .filter((b: unknown): b is Book => Boolean(b && typeof b === 'object' && 'id' in b && 'title' in b && 'author' in b))
           .map((b: Book) => ({
             ...b,
+            status: normalizeBookStatus(b.status),
             coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//i.test(b.coverUrl) ? b.coverUrl : undefined,
             currentPage: typeof b.currentPage === 'number' && Number.isFinite(b.currentPage) && b.currentPage >= 0 ? b.currentPage : undefined,
             totalPages: typeof b.totalPages === 'number' && Number.isFinite(b.totalPages) && b.totalPages > 0 ? b.totalPages : undefined,
@@ -349,6 +422,15 @@ export const storageService = {
         );
         this.saveBooks(sanitizedBooks);
         this.saveQuotes(sanitizedQuotes);
+        if (data.dailyPages && typeof data.dailyPages === 'object' && !Array.isArray(data.dailyPages)) {
+          const cleanPages: Record<string, number> = {};
+          for (const [dateKey, val] of Object.entries(data.dailyPages as Record<string, unknown>)) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
+              cleanPages[dateKey] = Math.round(val);
+            }
+          }
+          this.saveDailyPages(cleanPages);
+        }
         return true;
       }
       return false;
@@ -360,8 +442,8 @@ export const storageService = {
 
   getDiscoveryQuotesEnabled(): boolean {
     const raw = localStorage.getItem(STORAGE_KEYS.DISCOVERY_QUOTES);
-    if (raw === null) return true;
-    return raw !== 'false';
+    if (raw === null) return false;
+    return raw === 'true';
   },
 
   setDiscoveryQuotesEnabled(enabled: boolean): void {
@@ -388,7 +470,7 @@ export const storageService = {
     const year = new Date().getFullYear();
     localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify([]));
-    localStorage.setItem(STORAGE_KEYS.READING_DATES, JSON.stringify([]));
+    this.saveDailyPages({});
     localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
     this.setOnboardingCompleted(false);
     this.setLibraryTipDismissed(false);
@@ -396,18 +478,11 @@ export const storageService = {
 
   resetToTestData(): void {
     const year = new Date().getFullYear();
-    this.saveBooks(DEFAULT_BOOKS);
+    this.saveBooks(buildDefaultBooks());
     this.saveQuotes(DEFAULT_QUOTES);
+    this.saveDailyPages(buildDefaultDailyPages());
     localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
     this.setOnboardingCompleted(true);
-    const dates = [];
-    const today = new Date();
-    for (let i = 0; i < 5; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
-      dates.push(getLocalDateString(d));
-    }
-    this.saveReadingHistory(dates);
   }
 };
 
