@@ -1,8 +1,8 @@
 /**
  * Feature flags for optional modules.
- * Flip HIGHLIGHTS_ENABLED back to `true` to restore the Highlights tab,
- * Home/BookDetail highlight actions, and Discovery & highlights toggle.
+ * Flip HOME_HIGHLIGHTS_SHOWCASE back to `true` to restore the mini
+ * highlight/discovery showcase card (`DailyQuote`) on the Home tab.
  */
 export const FEATURES = {
-  HIGHLIGHTS_ENABLED: false,
+  HOME_HIGHLIGHTS_SHOWCASE: false,
 } as const;

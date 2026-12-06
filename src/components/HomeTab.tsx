@@ -246,19 +246,17 @@ export function HomeTab() {
                 <button
                   type="button"
                   onClick={() => setProgressBookId(activeBook.id)}
-                  className={`${FEATURES.HIGHLIGHTS_ENABLED ? 'btn-secondary' : 'btn-primary'} cr-action-btn`}
+                  className="btn-secondary cr-action-btn"
                 >
                   Update progress
                 </button>
-                {FEATURES.HIGHLIGHTS_ENABLED && (
-                  <button
-                    type="button"
-                    onClick={() => setHighlightTarget({ bookId: activeBook.id, page: activeBook.currentPage })}
-                    className="btn-primary cr-action-btn"
-                  >
-                    Add highlight
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setHighlightTarget({ bookId: activeBook.id, page: activeBook.currentPage })}
+                  className="btn-primary cr-action-btn"
+                >
+                  Add highlight
+                </button>
               </div>
             </div>
           </section>
@@ -318,9 +316,7 @@ export function HomeTab() {
                 <div className="currently-reading-empty-icon"><BookOpenIcon /></div>
                 <div className="currently-reading-empty-title">Start your reading log</div>
                 <p className="currently-reading-empty-sub">
-                  {FEATURES.HIGHLIGHTS_ENABLED
-                    ? 'Add a book you are reading to track progress and save highlights.'
-                    : 'Add a book you are reading to track your progress and reading pace.'}
+                  Add a book you are reading to track progress and save highlights.
                 </p>
                 <button
                   type="button"
@@ -399,8 +395,8 @@ export function HomeTab() {
         {/* 3. Switchable Reading Activity Graph (Week / Month / Year) */}
         <ReadingGraphCard />
 
-        {/* 4. Optional Book Discovery & Highlights (hidden by default) */}
-        {FEATURES.HIGHLIGHTS_ENABLED && showDiscoveryQuotes && <DailyQuote />}
+        {/* 4. Optional Home Mini Highlight Showcase (disabled via feature flag; code kept for later) */}
+        {FEATURES.HOME_HIGHLIGHTS_SHOWCASE && showDiscoveryQuotes && <DailyQuote />}
 
         {/* 5. Single Secondary Action to Add a Book */}
         {activeBooks.length > 0 && (
@@ -441,7 +437,7 @@ export function HomeTab() {
       )}
 
       {/* Add Highlight Drawer */}
-      {FEATURES.HIGHLIGHTS_ENABLED && highlightTarget && (
+      {highlightTarget && (
         <AddHighlightDrawer
           initialBookId={highlightTarget.bookId}
           initialPage={highlightTarget.page}

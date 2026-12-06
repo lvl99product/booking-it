@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppContext } from '../context/AppContext';
 import { BookCover } from './BookCover';
-import { FEATURES } from '../config/features';
 import { StarRating } from './StarRating';
 
 const CheckCircleIcon = () => (
@@ -85,9 +84,7 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
   const summaryBits = [
     durationLabel,
     book.totalPages ? `${book.totalPages} pages` : null,
-    FEATURES.HIGHLIGHTS_ENABLED && highlightCount > 0
-      ? `${highlightCount} highlight${highlightCount === 1 ? '' : 's'}`
-      : null,
+    highlightCount > 0 ? `${highlightCount} highlight${highlightCount === 1 ? '' : 's'}` : null,
   ].filter(Boolean);
 
   const handleSave = (e: React.FormEvent) => {

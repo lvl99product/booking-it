@@ -6,7 +6,6 @@ import { StarRating } from './StarRating';
 import { BookCover } from './BookCover';
 import { getLocalDateString, parseCalendarDate } from '../services/storage';
 import { formatBookTitle, formatAuthorName } from '../services/coverService';
-import { FEATURES } from '../config/features';
 
 const XIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -125,10 +124,7 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
   const handleDelete = () => {
     showConfirm({
       title: 'Remove Book?',
-      message:
-        FEATURES.HIGHLIGHTS_ENABLED && bookQuotes.length > 0
-          ? `"${book.title}" and all ${bookQuotes.length} associated highlight${bookQuotes.length !== 1 ? 's' : ''} will be permanently deleted.`
-          : `"${book.title}" will be permanently removed from your library.`,
+      message: `"${book.title}" and all ${bookQuotes.length} associated highlight${bookQuotes.length !== 1 ? 's' : ''} will be permanently deleted.`,
       confirmLabel: 'Remove Book',
       isDanger: true,
       onConfirm: () => {
@@ -298,29 +294,27 @@ export function BookDetailDrawer({ book, onClose }: BookDetailDrawerProps) {
         </form>
 
         {/* Quotes Section */}
-        {FEATURES.HIGHLIGHTS_ENABLED && (
-          <div className="drawer-quotes-section">
-            <h4 className="drawer-section-title">Saved Highlights ({bookQuotes.length})</h4>
-            {bookQuotes.length > 0 ? (
-              <div className="drawer-quotes-list">
-                {bookQuotes.map(quote => (
-                  <div key={quote.id} className="drawer-quote-item">
-                    <p className="drawer-quote-text">“{quote.text}”</p>
-                    {(quote.chapter || quote.page || quote.notes) && (
-                      <div className="drawer-quote-meta">
-                        {quote.chapter && <span className="drawer-quote-loc">Ch. {quote.chapter}</span>}
-                        {quote.page && <span className="drawer-quote-loc">Pg. {quote.page}</span>}
-                        {quote.notes && <p className="drawer-quote-notes">{quote.notes}</p>}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="drawer-quotes-empty">No highlights saved for this book yet.</p>
-            )}
-          </div>
-        )}
+        <div className="drawer-quotes-section">
+          <h4 className="drawer-section-title">Saved Highlights ({bookQuotes.length})</h4>
+          {bookQuotes.length > 0 ? (
+            <div className="drawer-quotes-list">
+              {bookQuotes.map(quote => (
+                <div key={quote.id} className="drawer-quote-item">
+                  <p className="drawer-quote-text">“{quote.text}”</p>
+                  {(quote.chapter || quote.page || quote.notes) && (
+                    <div className="drawer-quote-meta">
+                      {quote.chapter && <span className="drawer-quote-loc">Ch. {quote.chapter}</span>}
+                      {quote.page && <span className="drawer-quote-loc">Pg. {quote.page}</span>}
+                      {quote.notes && <p className="drawer-quote-notes">{quote.notes}</p>}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="drawer-quotes-empty">No highlights saved for this book yet.</p>
+          )}
+        </div>
 
         {/* Danger zone */}
         <div className="drawer-danger-zone">

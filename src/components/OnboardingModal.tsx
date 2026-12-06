@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import type { BookStatus } from '../types';
 import { useAppContext } from '../context/AppContext';
 import { getLocalDateString } from '../services/storage';
-import { FEATURES } from '../config/features';
 import {
   searchBookCatalog,
   formatBookTitle,
@@ -264,17 +263,8 @@ export function OnboardingModal() {
                   <BookmarkIcon />
                 </div>
                 <div>
-                  {FEATURES.HIGHLIGHTS_ENABLED ? (
-                    <>
-                      <h3>Keep passages that stick</h3>
-                      <p>Save highlights with chapters, pages, reflections, and tags you can search anytime.</p>
-                    </>
-                  ) : (
-                    <>
-                      <h3>Organize your library</h3>
-                      <p>Filter shelves by status, rate completed reads, and keep personal notes for every book.</p>
-                    </>
-                  )}
+                  <h3>Keep passages that stick</h3>
+                  <p>Save highlights with chapters, pages, reflections, and tags you can search anytime.</p>
                 </div>
               </div>
             </div>

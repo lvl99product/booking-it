@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { BookCover } from './BookCover';
 import { BookDetailDrawer } from './BookDetailDrawer';
-import { FEATURES } from '../config/features';
 import { AddBookDrawer } from './AddBookDrawer';
 import {
   BOOK_STATUS_META,
@@ -232,11 +231,7 @@ export function LibraryTab() {
       {!libraryTipDismissed && filteredBooks.length > 0 && (
         <div className="library-tip-banner" role="note">
           <span className="library-tip-icon"><InfoIcon /></span>
-          <p>
-            {FEATURES.HIGHLIGHTS_ENABLED
-              ? 'Tap any book to update its status, edit dates, leave a rating, or view its highlights.'
-              : 'Tap any book to update its status, edit dates, leave a rating, or add notes.'}
-          </p>
+          <p>Tap any book to update its status, edit dates, leave a rating, or view its highlights.</p>
           <button
             type="button"
             onClick={dismissLibraryTip}
