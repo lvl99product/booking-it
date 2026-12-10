@@ -392,7 +392,7 @@ export function HomeTab() {
           </div>
         </div>
 
-        {/* 3. Switchable Reading Activity Graph (Week / Month / Year) */}
+        {/* 3. Yearly Books Completed Graph */}
         <ReadingGraphCard />
 
         {/* 4. Optional Home Mini Highlight Showcase (disabled via feature flag; code kept for later) */}

@@ -299,17 +299,18 @@ export const storageService = {
     title: string,
     author: string,
     status: BookStatus = 'reading',
-    options?: { coverColor?: string; coverUrl?: string; totalPages?: number; endDate?: string }
+    options?: { coverColor?: string; coverUrl?: string; totalPages?: number; endDate?: string; genres?: string[] }
   ): Book {
     const books = this.getBooks();
     const today = getLocalDateString();
     const newBook: Book = {
-      id: `book-${Date.now()}`,
+      id: `book-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: formatBookTitle(title),
       author: formatAuthorName(author),
       coverColor: options?.coverColor || getRandomCoverGradient(),
       coverUrl: options?.coverUrl,
       totalPages: options?.totalPages,
+      genres: options?.genres,
       createdAt: Date.now(),
       status,
       startDate: status === 'reading' ? today : undefined,
@@ -416,6 +417,7 @@ export const storageService = {
             coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//i.test(b.coverUrl) ? b.coverUrl : undefined,
             currentPage: typeof b.currentPage === 'number' && Number.isFinite(b.currentPage) && b.currentPage >= 0 ? b.currentPage : undefined,
             totalPages: typeof b.totalPages === 'number' && Number.isFinite(b.totalPages) && b.totalPages > 0 ? b.totalPages : undefined,
+            genres: Array.isArray(b.genres) ? b.genres.filter((g): g is string => typeof g === 'string' && g.trim().length > 0).slice(0, 5) : undefined,
           }));
         const sanitizedQuotes = data.quotes.filter(
           (q: unknown): q is Quote => Boolean(q && typeof q === 'object' && 'id' in q && 'bookId' in q && 'text' in q)

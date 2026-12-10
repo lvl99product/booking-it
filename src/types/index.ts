@@ -14,6 +14,7 @@ export interface Book {
   thoughts?: string;  // personal notes/review
   currentPage?: number;
   totalPages?: number;
+  genres?: string[];
 }
 
 export interface ReadingGoal {

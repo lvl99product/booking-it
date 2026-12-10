@@ -254,7 +254,7 @@ export function OnboardingModal() {
                 </div>
                 <div>
                   <h3>See your reading pace</h3>
-                  <p>Track daily pages each week, view your 4-week heatmap, and follow your yearly book goal.</p>
+                  <p>View books completed each month, track your yearly pace, and follow your reading goal.</p>
                 </div>
               </div>
 

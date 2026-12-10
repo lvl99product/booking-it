@@ -3,6 +3,7 @@ export interface BookMetadata {
   totalPages?: number;
   canonicalTitle?: string;
   canonicalAuthor?: string;
+  genres?: string[];
 }
 
 export interface BookSearchSuggestion {
@@ -12,6 +13,7 @@ export interface BookSearchSuggestion {
   coverUrl?: string;
   totalPages?: number;
   year?: number;
+  genres?: string[];
 }
 
 const MINOR_TITLE_WORDS = new Set([
@@ -200,6 +202,53 @@ interface OpenLibraryDoc {
   isbn?: string[];
   number_of_pages_median?: number;
   first_publish_year?: number;
+  subject?: string[];
+}
+
+const GENRE_RULES: Array<[RegExp, string]> = [
+  [/\b(science fiction|sci-fi|cyberpunk|space opera|dystopi)/i, 'Sci-Fi'],
+  [/\b(fantasy|magic|sword and sorcery|epic fantasy)/i, 'Fantasy'],
+  [/\b(mystery|detective|crime|thriller|suspense|noir|whodunit)/i, 'Mystery & Thriller'],
+  [/\b(romance|love stories)/i, 'Romance'],
+  [/\b(horror|gothic|ghost|supernatural)/i, 'Horror'],
+  [/\b(historical fiction)\b/i, 'Historical Fiction'],
+  [/\b(history|world war|civilization|ancient)\b/i, 'History'],
+  [/\b(philosophy|stoicism|ethics|existentialism|metaphysics)/i, 'Philosophy'],
+  [/\b(psychology|cognitive|mental health|neuroscience)/i, 'Psychology'],
+  [/\b(self-help|self-improvement|personal growth|habits|productivity)/i, 'Self-Growth'],
+  [/\b(biography|autobiography|memoir|diaries)/i, 'Memoir & Bio'],
+  [/\b(poetry|poems|verse)\b/i, 'Poetry'],
+  [/\b(essay|essays|literary criticism)/i, 'Essays'],
+  [/\b(business|economics|finance|management|leadership)/i, 'Business'],
+  [/\b(science|physics|biology|astronomy|mathematics|nature)/i, 'Science'],
+  [/\b(classic|classics|literary fiction)\b/i, 'Literary Fiction'],
+  [/\b(nonfiction|non-fiction)\b/i, 'Nonfiction'],
+  [/\b(fiction|novels)\b/i, 'Fiction'],
+];
+
+const IGNORED_SUBJECT_RE = /accessible book|protected daisy|in library|overdrive|internet archive|lending library|large type|new york times|bestseller|award|translations|reading level|juvenile|young adult/i;
+
+export function extractCleanGenres(rawSubjects?: string[]): string[] | undefined {
+  if (!rawSubjects || rawSubjects.length === 0) return undefined;
+  const found = new Set<string>();
+
+  for (const raw of rawSubjects) {
+    if (!raw || IGNORED_SUBJECT_RE.test(raw)) continue;
+    for (const [pattern, label] of GENRE_RULES) {
+      if (pattern.test(raw)) {
+        found.add(label);
+        break;
+      }
+    }
+    if (found.size >= 3) break;
+  }
+
+  // Prefer specific genres over generic "Fiction" if more specific ones exist
+  if (found.size > 1 && found.has('Fiction')) {
+    found.delete('Fiction');
+  }
+
+  return found.size > 0 ? Array.from(found).slice(0, 3) : undefined;
 }
 
 function getCoverFromOpenLibraryDoc(doc: OpenLibraryDoc): string | undefined {
@@ -215,7 +264,7 @@ function getCoverFromOpenLibraryDoc(doc: OpenLibraryDoc): string | undefined {
 async function fetchFromOpenLibrary(title: string, author: string): Promise<BookMetadata> {
   const params = new URLSearchParams({
     title: title.trim(),
-    fields: 'title,author_name,cover_i,isbn,number_of_pages_median',
+    fields: 'title,author_name,cover_i,isbn,number_of_pages_median,subject',
     limit: '6',
   });
   if (author.trim()) {
@@ -242,11 +291,15 @@ async function fetchFromOpenLibrary(title: string, author: string): Promise<Book
     d => typeof d.number_of_pages_median === 'number' && d.number_of_pages_median > 0
   );
 
+  const allSubjects = pool.flatMap(d => d.subject || []);
+  const genres = extractCleanGenres(allSubjects);
+
   return {
     coverUrl,
     totalPages: withPages?.number_of_pages_median,
     canonicalTitle: reconcileCanonicalTitle(title, primaryDoc?.title),
     canonicalAuthor: reconcileCanonicalAuthor(author, primaryDoc?.author_name?.[0]),
+    genres,
   };
 }
 
@@ -270,6 +323,7 @@ async function fetchFromGoogleBooks(title: string, author: string): Promise<Book
       authors?: string[];
       imageLinks?: { thumbnail?: string; smallThumbnail?: string };
       pageCount?: number;
+      categories?: string[];
     };
   }> = data.items || [];
 
@@ -277,6 +331,7 @@ async function fetchFromGoogleBooks(title: string, author: string): Promise<Book
   let totalPages: number | undefined;
   let canonicalTitle: string | undefined;
   let canonicalAuthor: string | undefined;
+  let genres: string[] | undefined;
 
   for (const item of items) {
     const info = item.volumeInfo;
@@ -297,10 +352,13 @@ async function fetchFromGoogleBooks(title: string, author: string): Promise<Book
     if (!totalPages && typeof info.pageCount === 'number' && info.pageCount > 0) {
       totalPages = info.pageCount;
     }
-    if (coverUrl && totalPages && canonicalTitle && canonicalAuthor) break;
+    if (!genres && info.categories?.length) {
+      genres = extractCleanGenres(info.categories);
+    }
+    if (coverUrl && totalPages && canonicalTitle && canonicalAuthor && genres) break;
   }
 
-  return { coverUrl, totalPages, canonicalTitle, canonicalAuthor };
+  return { coverUrl, totalPages, canonicalTitle, canonicalAuthor, genres };
 }
 
 export async function fetchBookMetadata(title: string, author: string): Promise<BookMetadata> {
@@ -308,7 +366,7 @@ export async function fetchBookMetadata(title: string, author: string): Promise<
 
   try {
     result = await fetchFromOpenLibrary(title, author);
-    if (result.coverUrl && result.totalPages && result.canonicalTitle) return result;
+    if (result.coverUrl && result.totalPages && result.canonicalTitle && result.genres) return result;
   } catch (error) {
     console.warn('[coverService] Open Library lookup failed, trying fallback:', error);
   }
@@ -320,6 +378,7 @@ export async function fetchBookMetadata(title: string, author: string): Promise<
       totalPages: result.totalPages || fallback.totalPages,
       canonicalTitle: result.canonicalTitle || fallback.canonicalTitle,
       canonicalAuthor: result.canonicalAuthor || fallback.canonicalAuthor,
+      genres: result.genres || fallback.genres,
     };
   } catch (error) {
     console.error('[coverService] Google Books fallback failed:', error);
@@ -342,7 +401,7 @@ export async function searchBookCatalog(
   try {
     const params = new URLSearchParams({
       q: trimmed,
-      fields: 'key,title,author_name,cover_i,isbn,number_of_pages_median,first_publish_year',
+      fields: 'key,title,author_name,cover_i,isbn,number_of_pages_median,first_publish_year,subject',
       limit: '10',
     });
     const res = await fetch(`https://openlibrary.org/search.json?${params.toString()}`, { signal });
@@ -372,6 +431,7 @@ export async function searchBookCatalog(
               ? doc.number_of_pages_median
               : undefined,
           year: doc.first_publish_year,
+          genres: extractCleanGenres(doc.subject),
         });
 
         if (results.length >= 5) break;
@@ -410,6 +470,7 @@ export async function searchBookCatalog(
         author: cleanAuthor,
         coverUrl: rawThumb ? rawThumb.replace(/^http:\/\//i, 'https://').replace('&edge=curl', '') : undefined,
         totalPages: typeof info.pageCount === 'number' && info.pageCount > 0 ? info.pageCount : undefined,
+        genres: extractCleanGenres(info.categories),
       });
 
       if (results.length >= 5) break;

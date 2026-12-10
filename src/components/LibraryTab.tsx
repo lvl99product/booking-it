@@ -3,6 +3,7 @@ import { useAppContext } from '../context/AppContext';
 import { BookCover } from './BookCover';
 import { BookDetailDrawer } from './BookDetailDrawer';
 import { AddBookDrawer } from './AddBookDrawer';
+import { BookmarkedModal } from './BookmarkedModal';
 import {
   BOOK_STATUS_META,
   formatCalendarDate,
@@ -60,6 +61,12 @@ const GridIcon = () => (
   </svg>
 );
 
+const TuckedBookmarkIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M6 3a2 2 0 0 0-2 2v16l8-4.8L20 21V5a2 2 0 0 0-2-2H6Z" />
+  </svg>
+);
+
 type LibraryFilter = 'all' | BookStatus;
 type LibrarySort = 'year-desc' | 'year-asc' | 'title';
 type LibraryViewMode = 'list' | 'grid';
@@ -88,6 +95,7 @@ export function LibraryTab() {
   const [viewMode, setViewMode] = useState<LibraryViewMode>('list');
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [showAddBook, setShowAddBook] = useState(false);
+  const [showBookmarked, setShowBookmarked] = useState(false);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>();
@@ -133,6 +141,7 @@ export function LibraryTab() {
   };
 
   const initialAddStatus: BookStatus = filter === 'all' ? 'to-read' : filter;
+  const easterEggYear = effectiveYear === 'all' ? new Date().getFullYear() : effectiveYear;
 
   return (
     <div className="library-tab fade-in">
@@ -231,7 +240,7 @@ export function LibraryTab() {
       {!libraryTipDismissed && filteredBooks.length > 0 && (
         <div className="library-tip-banner" role="note">
           <span className="library-tip-icon"><InfoIcon /></span>
-          <p>Tap any book to update its status, edit dates, leave a rating, or view its highlights.</p>
+          <p>Tap any book to update its status, edit dates, leave a rating, or add highlights.</p>
           <button
             type="button"
             onClick={dismissLibraryTip}
@@ -365,6 +374,24 @@ export function LibraryTab() {
         </div>
       )}
 
+      {/* Hidden Easter Egg: Tucked-in ribbon bookmark at the foot of the library */}
+      <footer className="library-easter-egg-wrap">
+        <button
+          type="button"
+          onClick={() => setShowBookmarked(true)}
+          className="library-easter-egg-btn"
+          aria-label={`Open ${easterEggYear} Bookmarked year in review`}
+        >
+          <span className="library-easter-egg-ribbon">
+            <TuckedBookmarkIcon />
+          </span>
+          <span className="library-easter-egg-copy">
+            <span className="library-easter-egg-title">Psst — a tucked-in bookmark</span>
+            <span className="library-easter-egg-sub">Unwrap {easterEggYear} Bookmarked</span>
+          </span>
+        </button>
+      </footer>
+
       {selectedBook && (
         <BookDetailDrawer
           book={selectedBook}
@@ -378,6 +405,12 @@ export function LibraryTab() {
           onClose={() => setShowAddBook(false)}
         />
       )}
+
+      <BookmarkedModal
+        isOpen={showBookmarked}
+        initialYear={easterEggYear}
+        onClose={() => setShowBookmarked(false)}
+      />
     </div>
   );
 }

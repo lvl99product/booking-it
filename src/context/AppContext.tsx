@@ -39,7 +39,7 @@ interface AppContextValue {
     title: string,
     author: string,
     status: BookStatus,
-    initialMeta?: { coverUrl?: string; totalPages?: number; endDate?: string }
+    initialMeta?: { coverUrl?: string; totalPages?: number; endDate?: string; genres?: string[] }
   ) => Book;
   updateBook: (book: Book) => void;
   deleteBook: (bookId: string) => void;
@@ -115,21 +115,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if ((b.coverUrl && b.totalPages && !needsCaseFix) || attemptedMetadataIdsRef.current.has(b.id)) continue;
+      if ((b.coverUrl && b.totalPages && b.genres && !needsCaseFix) || attemptedMetadataIdsRef.current.has(b.id)) continue;
       attemptedMetadataIdsRef.current.add(b.id);
-      const { coverUrl, totalPages, canonicalTitle, canonicalAuthor } = await fetchBookMetadata(b.title, b.author);
-      if (coverUrl || totalPages || canonicalTitle || canonicalAuthor) {
+      const { coverUrl, totalPages, canonicalTitle, canonicalAuthor, genres } = await fetchBookMetadata(b.title, b.author);
+      if (coverUrl || totalPages || canonicalTitle || canonicalAuthor || genres) {
         const latest = storageService.getBooks().find(item => item.id === b.id);
         if (latest) {
           const nextCover = latest.coverUrl || coverUrl;
           const nextPages = latest.totalPages || totalPages;
           const nextTitle = canonicalTitle || formatBookTitle(latest.title);
           const nextAuthor = canonicalAuthor || formatAuthorName(latest.author);
+          const nextGenres = latest.genres?.length ? latest.genres : genres;
           if (
             nextCover !== latest.coverUrl ||
             nextPages !== latest.totalPages ||
             nextTitle !== latest.title ||
-            nextAuthor !== latest.author
+            nextAuthor !== latest.author ||
+            nextGenres !== latest.genres
           ) {
             storageService.updateBook({
               ...latest,
@@ -137,6 +139,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               author: nextAuthor,
               coverUrl: nextCover,
               totalPages: nextPages,
+              genres: nextGenres,
             });
             setBooks(storageService.getBooks());
           }
@@ -181,7 +184,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     title: string,
     author: string,
     status: BookStatus,
-    initialMeta?: { coverUrl?: string; totalPages?: number; endDate?: string }
+    initialMeta?: { coverUrl?: string; totalPages?: number; endDate?: string; genres?: string[] }
   ): Book => {
     // Convert medium search thumbnail (-M.jpg) to high-res cover (-L.jpg) if applicable
     const hiResCover = initialMeta?.coverUrl?.replace(/-M\.jpg(\?default=false)?$/, '-L.jpg?default=false');
@@ -189,15 +192,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       coverUrl: hiResCover,
       totalPages: initialMeta?.totalPages,
       endDate: initialMeta?.endDate,
+      genres: initialMeta?.genres,
     });
     storageService.setOnboardingCompleted(true);
     setBooks(storageService.getBooks());
 
-    // Background fetch canonical metadata, cover, and page count
+    // Background fetch canonical metadata, cover, page count, and genres
     attemptedMetadataIdsRef.current.add(book.id);
-    if (!hiResCover || !initialMeta?.totalPages) {
-      fetchBookMetadata(title, author).then(({ coverUrl, totalPages, canonicalTitle, canonicalAuthor }) => {
-        if (coverUrl || totalPages || canonicalTitle || canonicalAuthor) {
+    if (!hiResCover || !initialMeta?.totalPages || !initialMeta?.genres?.length) {
+      fetchBookMetadata(title, author).then(({ coverUrl, totalPages, canonicalTitle, canonicalAuthor, genres }) => {
+        if (coverUrl || totalPages || canonicalTitle || canonicalAuthor || genres) {
           const latest = storageService.getBooks().find(item => item.id === book.id);
           if (latest) {
             storageService.updateBook({
@@ -206,6 +210,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               author: canonicalAuthor || latest.author,
               coverUrl: latest.coverUrl || coverUrl,
               totalPages: latest.totalPages || totalPages,
+              genres: latest.genres?.length ? latest.genres : genres,
             });
             setBooks(storageService.getBooks());
           }
