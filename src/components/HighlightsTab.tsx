@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { QuoteCard } from './QuoteCard';
 import { DiscoveryQuoteCard } from './DiscoveryQuoteCard';
 import { AddHighlightDrawer } from './AddHighlightDrawer';
@@ -17,6 +17,12 @@ const HeartIcon = ({ filled }: { filled: boolean }) => (
   </svg>
 );
 
+const PlusIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 5v14" /><path d="M5 12h14" />
+  </svg>
+);
+
 const HighlightsIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
@@ -29,7 +35,7 @@ type SortOption = 'newest' | 'oldest' | 'book';
 const SORT_LABELS: Record<SortOption, string> = {
   newest: 'Newest',
   oldest: 'Oldest',
-  book: 'By Book',
+  book: 'By book',
 };
 
 export function HighlightsTab() {
@@ -86,7 +92,7 @@ export function HighlightsTab() {
           <SearchIcon />
           <input
             type="search"
-            placeholder="Search highlights..."
+            placeholder="Search highlights…"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="form-input"
@@ -94,6 +100,7 @@ export function HighlightsTab() {
           />
         </div>
         <button
+          type="button"
           onClick={() => setFavoriteOnly(!favoriteOnly)}
           className={`action-btn filter-btn ${favoriteOnly ? 'active' : ''}`}
           title="Favorites only"
@@ -101,6 +108,15 @@ export function HighlightsTab() {
           aria-pressed={favoriteOnly}
         >
           <HeartIcon filled={favoriteOnly} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowAddHighlight(true)}
+          className="btn-primary library-add-pill"
+          aria-label="Add highlight"
+        >
+          <PlusIcon />
+          <span>Add</span>
         </button>
       </div>
 
@@ -113,7 +129,7 @@ export function HighlightsTab() {
             className="form-select highlights-book-filter"
             aria-label="Filter by book"
           >
-            <option value="">All Books</option>
+            <option value="">All books</option>
             {books.map(b => (
               <option key={b.id} value={b.id}>{b.title}</option>
             ))}
@@ -201,7 +217,7 @@ export function HighlightsTab() {
             <p>
               {hasActiveFilters
                 ? 'Try clearing one of your active filters.'
-                : 'Favorite highlights resurface on Home, and tags keep passages easy to find later.'}
+                : 'Save passages with page numbers, reflections, and tags so they stay easy to find later.'}
             </p>
             {!hasActiveFilters && (
               <button

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { BookStatus } from '../types';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { getLocalDateString } from '../services/storage';
 import {
   searchBookCatalog,
@@ -48,7 +48,7 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [selectedMeta, setSelectedMeta] = useState<{ coverUrl?: string; totalPages?: number } | undefined>(undefined);
+  const [selectedMeta, setSelectedMeta] = useState<{ coverUrl?: string; totalPages?: number; genres?: string[] } | undefined>(undefined);
   const suppressNextSearchRef = useRef(false);
 
   // Escape closes suggestions first, then closes drawer
@@ -104,7 +104,7 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
     suppressNextSearchRef.current = true;
     setTitle(item.title);
     setAuthor(item.author);
-    setSelectedMeta({ coverUrl: item.coverUrl, totalPages: item.totalPages });
+    setSelectedMeta({ coverUrl: item.coverUrl, totalPages: item.totalPages, genres: item.genres });
     setShowDropdown(false);
     setSuggestions([]);
   };
@@ -157,7 +157,7 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
         <div className="drawer-handle" />
         <div className="drawer-header">
           <div>
-            <h3 id="add-book-title" className="drawer-title">Add a book</h3>
+            <h3 id="add-book-title" className="drawer-title">Add book</h3>
             <p className="drawer-subtitle">Search or enter a title to add to your shelf</p>
           </div>
           <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close drawer">
@@ -169,7 +169,7 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
           <div className="form-group book-autocomplete-wrap">
             <div className="book-label-row">
               <label htmlFor="add-book-title-input" className="form-label">Book title</label>
-              {isSearching && <span className="book-search-hint">Searching catalog...</span>}
+              {isSearching && <span className="book-search-hint">Searching catalog…</span>}
             </div>
             <input
               id="add-book-title-input"
@@ -277,7 +277,7 @@ export function AddBookDrawer({ initialStatus = 'to-read', onClose, onAdded }: A
 
           {status === 'completed' && (
             <div className="form-group">
-              <label htmlFor="add-book-end-date" className="form-label">Date Finished</label>
+              <label htmlFor="add-book-end-date" className="form-label">Date completed</label>
               <input
                 id="add-book-end-date"
                 name="endDate"

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { BookCover } from './BookCover';
 import { StarRating } from './StarRating';
 
@@ -28,11 +28,11 @@ function formatFinishDuration(startDate?: string, endDate?: string): string | nu
       ? new Date(eParts[0], eParts[1] - 1, eParts[2])
       : new Date();
   const days = Math.max(0, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
-  if (days < 1) return 'Finished in a day';
-  if (days === 1) return 'Finished in 1 day';
-  if (days < 14) return `Finished in ${days} days`;
+  if (days < 1) return 'Completed in a day';
+  if (days === 1) return 'Completed in 1 day';
+  if (days < 14) return `Completed in ${days} days`;
   const weeks = Math.floor(days / 7);
-  return `Finished in ${weeks} week${weeks > 1 ? 's' : ''}`;
+  return `Completed in ${weeks} week${weeks > 1 ? 's' : ''}`;
 }
 
 interface BookFinishedModalProps {
@@ -94,7 +94,7 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
       rating: rating > 0 ? rating : undefined,
       thoughts: thoughts.trim() || undefined,
     });
-    showToast(`Saved your wrap-up for "${book.title}"`);
+    showToast(`Saved rating & notes for "${book.title}"`);
     dismissCelebration();
   };
 
@@ -146,7 +146,7 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
         <div className="finished-goal-box">
           <div className="finished-goal-row">
             <span>
-              <strong>{finishedThisYear} of {yearlyGoal}</strong> books finished in {currentYear}
+              <strong>{finishedThisYear} of {yearlyGoal}</strong> books completed in {currentYear}
             </span>
             <span className="finished-goal-pct">
               {goalPct >= 100 ? 'Goal reached' : `${goalPct}%`}
@@ -169,7 +169,7 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
             </label>
             <textarea
               id="finished-thoughts-input"
-              placeholder="A line or takeaway to remember this book by..."
+              placeholder="A line or takeaway to remember this book by…"
               value={thoughts}
               onChange={e => setThoughts(e.target.value)}
               className="form-textarea"
@@ -180,7 +180,7 @@ export function BookFinishedModal({ onEditDetails }: BookFinishedModalProps) {
 
           <div className="finished-actions">
             <button type="submit" className="btn-primary">
-              Done
+              Save &amp; close
             </button>
             {onEditDetails && (
               <button

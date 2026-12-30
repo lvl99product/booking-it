@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { toBlob } from 'html-to-image';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { getBookYear, getLocalDateString } from '../services/storage';
 import {
   searchBookCatalog,
@@ -147,17 +147,29 @@ interface BookmarkedModalProps {
 }
 
 export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModalProps) {
-  const { books, addBook, deleteBook, showToast } = useAppContext();
+  const { books, addBook, deleteBook, showToast, bookmarkedPrefs, saveBookmarkedPref } = useAppContext();
   const currentYear = new Date().getFullYear();
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const exportCardRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const bookmarkedPrefsRef = useRef(bookmarkedPrefs);
+  bookmarkedPrefsRef.current = bookmarkedPrefs;
+
+  const getSavedYearPrefs = useCallback(
+    (year: number): { bookOfYearId: string | null; themeId: BookmarkedThemeId } => {
+      const fromContext = bookmarkedPrefsRef.current[String(year)];
+      if (fromContext) return fromContext;
+      return loadYearPrefs(year);
+    },
+    []
+  );
+
   const [selectedYear, setSelectedYear] = useState<number>(initialYear || currentYear);
   const [step, setStep] = useState<1 | 2>(1);
-  const [themeId, setThemeId] = useState<BookmarkedThemeId>(() => loadYearPrefs(initialYear || currentYear).themeId);
-  const [bookOfYearId, setBookOfYearId] = useState<string | null>(() => loadYearPrefs(initialYear || currentYear).bookOfYearId);
+  const [themeId, setThemeId] = useState<BookmarkedThemeId>(() => getSavedYearPrefs(initialYear || currentYear).themeId);
+  const [bookOfYearId, setBookOfYearId] = useState<string | null>(() => getSavedYearPrefs(initialYear || currentYear).bookOfYearId);
   const [sessionAddedIds, setSessionAddedIds] = useState<string[]>([]);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
 
@@ -201,7 +213,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
 
     if (isOpen) {
       const targetYear = initialYear || currentYear;
-      const saved = loadYearPrefs(targetYear);
+      const saved = getSavedYearPrefs(targetYear);
       setSelectedYear(targetYear);
       setStep(1);
       setQuery('');
@@ -221,13 +233,14 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen, initialYear, currentYear]);
+  }, [isOpen, initialYear, currentYear, getSavedYearPrefs]);
 
   // Persist theme and Book of the Year selection per year
   useEffect(() => {
     if (!isOpen) return;
     saveYearPrefs(selectedYear, { bookOfYearId, themeId });
-  }, [isOpen, selectedYear, bookOfYearId, themeId]);
+    saveBookmarkedPref(selectedYear, { bookOfYearId, themeId });
+  }, [isOpen, selectedYear, bookOfYearId, themeId, saveBookmarkedPref]);
 
   // Light dismiss fallback for browsers without closedBy support (e.g. Safari)
   useEffect(() => {
@@ -471,7 +484,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
       notify(`Saved ${filename}`);
     } catch (err) {
       console.error('[Bookmarked] PNG export failed:', err);
-      notify('Could not generate image. Please try again.', 'error');
+      notify('Could not create card image — try again', 'error');
     } finally {
       setExportingMode(null);
     }
@@ -506,10 +519,10 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
       }
 
       triggerPngDownload(blob, filename);
-      notify(`Saved ${filename} — ready to post!`);
+      notify(`Saved ${filename} — ready to share`);
     } catch (err) {
       console.error('[Bookmarked] Share export failed:', err);
-      notify('Could not prepare story image.', 'error');
+      notify('Could not create card image — try again', 'error');
     } finally {
       setExportingMode(null);
     }
@@ -558,7 +571,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
                     key={yr}
                     type="button"
                     onClick={() => {
-                      const saved = loadYearPrefs(yr);
+                      const saved = getSavedYearPrefs(yr);
                       setSelectedYear(yr);
                       setThemeId(saved.themeId);
                       setBookOfYearId(saved.bookOfYearId);
@@ -621,7 +634,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
                       <label htmlFor="bm-search-input" className="form-label">
                         Search books you read in {selectedYear}
                       </label>
-                      {isSearching && <span className="book-search-hint">Searching...</span>}
+                      {isSearching && <span className="book-search-hint">Searching…</span>}
                     </div>
                     <div className="bm-search-input-box">
                       <SearchIcon />
@@ -629,7 +642,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
                         ref={searchInputRef}
                         id="bm-search-input"
                         type="text"
-                        placeholder="Search by title or author..."
+                        placeholder="Search by title or author…"
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onFocus={() => {
@@ -800,7 +813,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
                         onClick={() => setStep(2)}
                         className="btn-primary bm-peek-next-btn"
                       >
-                        Style &amp; Share
+                        Style &amp; share
                       </button>
                     </div>
                   </div>
@@ -919,7 +932,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
                       className="btn-primary bm-share-btn"
                     >
                       <ShareIcon />
-                      <span>{exportingMode === 'share' ? 'Preparing story...' : 'Share Story'}</span>
+                      <span>{exportingMode === 'share' ? 'Preparing story…' : 'Share story'}</span>
                     </button>
                     <button
                       type="button"
@@ -928,7 +941,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
                       className="btn-secondary bm-download-btn"
                     >
                       <DownloadIcon />
-                      <span>{exportingMode === 'download' ? 'Saving PNG...' : 'Download Image'}</span>
+                      <span>{exportingMode === 'download' ? 'Saving PNG…' : 'Download image'}</span>
                     </button>
                   </div>
                 </div>

@@ -1,13 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { AppProvider, useAppContext } from './context/AppContext';
+import { SignInButton, UserButton } from '@clerk/react';
+import { AppProvider } from './context/AppContext';
+import { useAppContext } from './context/useAppContext';
 import { HomeTab } from './components/HomeTab';
 import { HighlightsTab } from './components/HighlightsTab';
 import { LibraryTab } from './components/LibraryTab';
 import { ToastContainer } from './components/Toast';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { MigrationModal } from './components/MigrationModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { BookFinishedModal } from './components/BookFinishedModal';
 import { BookDetailDrawer } from './components/BookDetailDrawer';
+import { SplashPage } from './components/SplashPage';
+import { ENABLE_DEV_TOOLS, ENV_BADGE_LABEL, IS_CLERK_CONFIGURED } from './config/env';
 
 // ---- SVG Icons ----
 const HomeIcon = () => (
@@ -86,12 +91,24 @@ function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
   const {
+    isAuthLoaded,
+    isSignedIn,
+    isSyncingCloud,
+    storageMode,
+    hasEnteredGuestMode,
+    enterGuestMode,
     books,
-    handleExport, handleImport,
-    showDiscoveryQuotes, toggleDiscoveryQuotes,
+    quotes,
+    handleExport,
+    handleImport,
+    showDiscoveryQuotes,
+    toggleDiscoveryQuotes,
     openOnboarding,
-    resetToStarter, resetToTestData,
+    showConfirm,
+    resetToStarter,
+    resetToTestData,
   } = useAppContext();
 
   const editingBook = editingBookId ? books.find(b => b.id === editingBookId) || null : null;
@@ -155,7 +172,8 @@ function AppShell() {
       const target = e.target as HTMLElement;
       if (!target) return;
 
-      const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+      const isInput =
+        target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
       if (isInput) {
         setTimeout(() => {
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -169,6 +187,61 @@ function AppShell() {
     };
   }, []);
 
+  if (!isAuthLoaded) {
+    return (
+      <div className="app-boot-screen" role="status" aria-label="Loading Deez Books">
+        <span className="app-boot-logo">Deez Books</span>
+      </div>
+    );
+  }
+
+  const shouldShowSplash =
+    !isSignedIn && !hasEnteredGuestMode && books.length === 0 && quotes.length === 0;
+
+  if (shouldShowSplash) {
+    return (
+      <>
+        <SplashPage
+          authConfigured={IS_CLERK_CONFIGURED}
+          onContinueAsGuest={enterGuestMode}
+          envLabel={ENV_BADGE_LABEL}
+        />
+        <ToastContainer />
+      </>
+    );
+  }
+
+  const handleRequestSampleData = () => {
+    setMenuOpen(false);
+    if (books.length === 0 && quotes.length === 0) {
+      resetToTestData();
+      return;
+    }
+    showConfirm({
+      title: 'Replace library with sample data?',
+      message: `This will replace your current ${books.length} ${books.length === 1 ? 'book' : 'books'} and ${quotes.length} ${quotes.length === 1 ? 'highlight' : 'highlights'} with sample data.`,
+      confirmLabel: 'Load sample library',
+      isDanger: true,
+      onConfirm: resetToTestData,
+    });
+  };
+
+  const handleRequestReset = () => {
+    setMenuOpen(false);
+    showConfirm({
+      title: 'Clear your entire library?',
+      message:
+        storageMode === 'cloud'
+          ? 'This will permanently delete all synced books, highlights, and goals from your account. Export a JSON backup first if you want a copy.'
+          : 'This will permanently remove all books, highlights, and goals saved in this browser. Export a JSON backup first if you want a copy.',
+      confirmLabel: 'Clear library',
+      isDanger: true,
+      onConfirm: resetToStarter,
+    });
+  };
+
+  const showSampleDataOption = ENABLE_DEV_TOOLS || books.length === 0;
+
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'home', label: 'Home', icon: <HomeIcon /> },
     { id: 'highlights', label: 'Highlights', icon: <HighlightsIcon /> },
@@ -178,13 +251,40 @@ function AppShell() {
   return (
     <div className="app-container" style={viewportStyle}>
       <header className="app-header">
-        <h1 className="app-logo">Deez Books</h1>
+        <div className="app-logo-group">
+          <h1 className="app-logo">Deez Books</h1>
+          {ENV_BADGE_LABEL && <span className="env-pill">{ENV_BADGE_LABEL}</span>}
+          {isSyncingCloud && (
+            <span className="sync-status-pill" role="status">
+              Syncing…
+            </span>
+          )}
+        </div>
+
         <div className="header-actions" ref={menuRef}>
+          {IS_CLERK_CONFIGURED && (
+            isSignedIn ? (
+              <div className="header-user-btn">
+                <UserButton />
+              </div>
+            ) : (
+              <SignInButton mode="modal">
+                <button
+                  type="button"
+                  className="header-sync-cta"
+                  title="Sign in to sync your library across devices"
+                >
+                  Sign in to sync
+                </button>
+              </SignInButton>
+            )
+          )}
+
           <input
             ref={fileInputRef}
             type="file"
             accept=".json"
-            onChange={(e) => {
+            onChange={e => {
               handleImport(e);
               e.target.value = '';
               setMenuOpen(false);
@@ -205,6 +305,11 @@ function AppShell() {
 
           {menuOpen && (
             <div className="header-menu-popover" role="menu">
+              <div className="header-menu-status">
+                {storageMode === 'cloud' ? 'Synced to your account' : 'Guest mode · Saved locally'}
+              </div>
+
+              <div className="header-menu-divider" />
               <div className="header-menu-label">Preferences</div>
               <button
                 type="button"
@@ -217,7 +322,10 @@ function AppShell() {
                   <span>Discovery quotes</span>
                   <small>Show on Highlights</small>
                 </span>
-                <span className={`toggle-pill ${showDiscoveryQuotes ? 'on' : ''}`} aria-hidden="true">
+                <span
+                  className={`toggle-pill ${showDiscoveryQuotes ? 'on' : ''}`}
+                  aria-hidden="true"
+                >
                   <span className="toggle-pill-thumb" />
                 </span>
               </button>
@@ -247,7 +355,7 @@ function AppShell() {
               </button>
 
               <div className="header-menu-divider" />
-              <div className="header-menu-label">Sample data</div>
+              <div className="header-menu-label">Library tools</div>
               <button
                 type="button"
                 role="menuitem"
@@ -260,29 +368,25 @@ function AppShell() {
                 <GuideIcon />
                 <span>Replay walkthrough</span>
               </button>
+              {showSampleDataOption && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-menu-item"
+                  onClick={handleRequestSampleData}
+                >
+                  <DatabaseIcon />
+                  <span>Load sample library</span>
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
-                className="header-menu-item"
-                onClick={() => {
-                  resetToTestData();
-                  setMenuOpen(false);
-                }}
-              >
-                <DatabaseIcon />
-                <span>Load sample library</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="header-menu-item"
-                onClick={() => {
-                  resetToStarter();
-                  setMenuOpen(false);
-                }}
+                className="header-menu-item header-menu-item--danger"
+                onClick={handleRequestReset}
               >
                 <ResetIcon />
-                <span>Reset to empty state</span>
+                <span>Clear library</span>
               </button>
             </div>
           )}
@@ -312,13 +416,11 @@ function AppShell() {
 
       <ToastContainer />
       <ConfirmDialog />
+      <MigrationModal />
       <OnboardingModal />
       <BookFinishedModal onEditDetails={id => setEditingBookId(id)} />
       {editingBook && (
-        <BookDetailDrawer
-          book={editingBook}
-          onClose={() => setEditingBookId(null)}
-        />
+        <BookDetailDrawer book={editingBook} onClose={() => setEditingBookId(null)} />
       )}
     </div>
   );

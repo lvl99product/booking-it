@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 
 interface AddHighlightDrawerProps {
   initialBookId?: string;
@@ -100,7 +100,7 @@ export function AddHighlightDrawer({
             <label htmlFor="highlight-text-input" className="form-label">Passage</label>
             <textarea
               id="highlight-text-input"
-              placeholder="Type or paste the passage..."
+              placeholder="Type or paste the passage…"
               value={text}
               onChange={e => setText(e.target.value)}
               className="form-textarea"
@@ -118,9 +118,9 @@ export function AddHighlightDrawer({
               className="form-select"
               required
             >
-              <option value="" disabled>Select a book...</option>
+              <option value="" disabled>Select a book…</option>
               {activeBooks.length > 0 && (
-                <optgroup label="Currently reading">
+                <optgroup label="Reading now">
                   {activeBooks.map(b => (
                     <option key={b.id} value={b.id}>{b.title} — {b.author}</option>
                   ))}
@@ -133,7 +133,7 @@ export function AddHighlightDrawer({
                   ))}
                 </optgroup>
               )}
-              <option value="create-new">+ Add new book...</option>
+              <option value="create-new">+ Add new book…</option>
             </select>
           </div>
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { BookStatus } from '../types';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { getLocalDateString } from '../services/storage';
 import {
   searchBookCatalog,
@@ -72,7 +72,7 @@ export function OnboardingModal() {
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [selectedMeta, setSelectedMeta] = useState<{ coverUrl?: string; totalPages?: number } | undefined>(undefined);
+  const [selectedMeta, setSelectedMeta] = useState<{ coverUrl?: string; totalPages?: number; genres?: string[] } | undefined>(undefined);
   const suppressNextSearchRef = useRef(false);
 
   // Reset wizard when reopened
@@ -160,7 +160,7 @@ export function OnboardingModal() {
     suppressNextSearchRef.current = true;
     setTitle(item.title);
     setAuthor(item.author);
-    setSelectedMeta({ coverUrl: item.coverUrl, totalPages: item.totalPages });
+    setSelectedMeta({ coverUrl: item.coverUrl, totalPages: item.totalPages, genres: item.genres });
     setShowDropdown(false);
     setSuggestions([]);
   };
@@ -234,7 +234,7 @@ export function OnboardingModal() {
           <div className="onboarding-body fade-in">
             <h2 id="onboarding-title" className="onboarding-title">Welcome to Deez Books</h2>
             <p className="onboarding-subtitle">
-              A quiet, local-first home for your reading log, daily habit, and favorite passages.
+              A quiet home for your reading log, yearly pace, and favorite highlights.
             </p>
 
             <div className="onboarding-features">
@@ -356,7 +356,7 @@ export function OnboardingModal() {
             <div className="form-group book-autocomplete-wrap">
               <div className="book-label-row">
                 <label htmlFor="onboarding-book-title" className="form-label">Book title</label>
-                {isSearching && <span className="book-search-hint">Searching catalog...</span>}
+                {isSearching && <span className="book-search-hint">Searching catalog…</span>}
               </div>
               <input
                 id="onboarding-book-title"
@@ -462,7 +462,7 @@ export function OnboardingModal() {
             )}
 
             <div className="form-group">
-              <label className="form-label">Shelf</label>
+              <label className="form-label">Reading status</label>
               <div className="status-toggle-group status-toggle-group--quad" role="group" aria-label="Initial reading status">
                 <button
                   type="button"
@@ -501,7 +501,7 @@ export function OnboardingModal() {
 
             {status === 'completed' && (
               <div className="form-group">
-                <label htmlFor="onboarding-end-date" className="form-label">Date Finished</label>
+                <label htmlFor="onboarding-end-date" className="form-label">Date completed</label>
                 <input
                   id="onboarding-end-date"
                   name="endDate"

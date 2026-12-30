@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { getLocalDateString } from '../services/storage';
 import { DiscoveryQuoteCard } from './DiscoveryQuoteCard';
 

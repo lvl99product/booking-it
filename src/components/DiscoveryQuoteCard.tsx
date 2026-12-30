@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { CURATED_LITERARY_QUOTES, getLocalDateString } from '../services/storage';
 
 const CompassIcon = () => (

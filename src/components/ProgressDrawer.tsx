@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { Book } from '../types';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { BookCover } from './BookCover';
 import { getLocalDateString } from '../services/storage';
 
@@ -189,7 +189,7 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
 
           {isAtEnd && (
             <div className="progress-finish-banner">
-              <span>You reached the end. Ready to mark this book as finished?</span>
+              <span>You reached the end. Ready to mark this book as completed?</span>
             </div>
           )}
 
@@ -201,7 +201,7 @@ export function ProgressDrawer({ book, onClose, onMarkFinished }: ProgressDrawer
                   onClick={e => handleSave(e, true)}
                   className="btn-primary"
                 >
-                  Save &amp; mark finished
+                  Save &amp; mark completed
                 </button>
                 <button type="submit" className="btn-secondary">
                   Save progress only

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { DailyQuote } from './DailyQuote';
 import { ReadingGraphCard } from './ReadingGraphCard';
 import { AddBookDrawer } from './AddBookDrawer';
@@ -287,7 +287,7 @@ export function HomeTab() {
                         }
                       }}
                     >
-                      <option value="" disabled>Pick from want-to-read...</option>
+                      <option value="" disabled>Pick from Want to read…</option>
                       {backlogBooks.map(b => (
                         <option key={b.id} value={b.id}>{b.title} — {b.author}</option>
                       ))}
@@ -298,7 +298,7 @@ export function HomeTab() {
                       className="btn-secondary"
                       style={{ padding: '8px 12px', fontSize: '12.5px' }}
                     >
-                      <PlusIcon size={13} /> Add a new book
+                      <PlusIcon size={13} /> Add book
                     </button>
                   </div>
                 </div>

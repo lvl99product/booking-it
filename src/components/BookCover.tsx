@@ -94,7 +94,7 @@ export function BookCover({ coverColor, coverUrl, title, author, size = 'large',
           )}
           {quoteCount !== undefined && quoteCount > 0 && (
             <span className="book-cover-quote-count">
-              {quoteCount} {quoteCount === 1 ? 'note' : 'notes'}
+              {quoteCount} {quoteCount === 1 ? 'highlight' : 'highlights'}
             </span>
           )}
         </div>

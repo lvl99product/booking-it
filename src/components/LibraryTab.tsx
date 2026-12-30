@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { useAppContext } from '../context/useAppContext';
 import { BookCover } from './BookCover';
 import { BookDetailDrawer } from './BookDetailDrawer';
 import { AddBookDrawer } from './AddBookDrawer';
-import { BookmarkedModal } from './BookmarkedModal';
+
+const BookmarkedModal = lazy(() =>
+  import('./BookmarkedModal').then(m => ({ default: m.BookmarkedModal }))
+);
 import {
   BOOK_STATUS_META,
   formatCalendarDate,
@@ -81,8 +84,8 @@ const FILTER_OPTIONS: { value: LibraryFilter; label: string }[] = [
 
 function getBookDateLabel(book: Book): string {
   if (book.status === 'completed') {
-    const finished = formatCalendarDate(book.endDate);
-    if (finished) return `Finished ${finished}`;
+    const completed = formatCalendarDate(book.endDate);
+    if (completed) return `Completed ${completed}`;
   }
   return `Added ${formatTimestampDate(book.createdAt)}`;
 }
@@ -183,7 +186,7 @@ export function LibraryTab() {
               className={`year-pill ${effectiveYear === 'all' ? 'active' : ''}`}
               aria-pressed={effectiveYear === 'all'}
             >
-              All Years
+              All years
             </button>
             {availableYears.map(year => (
               <button
@@ -300,7 +303,7 @@ export function LibraryTab() {
                       )}
                       {quoteCount > 0 && (
                         <span className="book-list-notes">
-                          {quoteCount} {quoteCount === 1 ? 'note' : 'notes'}
+                          {quoteCount} {quoteCount === 1 ? 'highlight' : 'highlights'}
                         </span>
                       )}
                     </div>
@@ -364,7 +367,7 @@ export function LibraryTab() {
               : filter === 'reading'
                 ? 'Add a book to Reading to track your progress.'
                 : filter === 'completed'
-                  ? 'Completed books will appear here with your finish dates and ratings.'
+                  ? 'Completed books will appear here with your completion dates and ratings.'
                   : filter === 'to-read'
                     ? 'Save books you want to read next.'
                     : filter === 'abandoned'
@@ -406,11 +409,15 @@ export function LibraryTab() {
         />
       )}
 
-      <BookmarkedModal
-        isOpen={showBookmarked}
-        initialYear={easterEggYear}
-        onClose={() => setShowBookmarked(false)}
-      />
+      {showBookmarked && (
+        <Suspense fallback={null}>
+          <BookmarkedModal
+            isOpen={showBookmarked}
+            initialYear={easterEggYear}
+            onClose={() => setShowBookmarked(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

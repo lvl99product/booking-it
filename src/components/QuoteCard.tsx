@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Quote } from '../types';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { BookCover } from './BookCover';
 
 const HeartIcon = ({ filled }: { filled: boolean }) => (
@@ -70,13 +70,13 @@ export function QuoteCard({ quote, onTagClick }: QuoteCardProps) {
 
   const handleDelete = () => {
     showConfirm({
-      title: 'Delete Highlight?',
-      message: 'This quote will be permanently removed from your collection.',
-      confirmLabel: 'Delete',
+      title: 'Delete highlight?',
+      message: 'This highlight will be permanently deleted from your library.',
+      confirmLabel: 'Delete highlight',
       isDanger: true,
       onConfirm: () => {
         deleteQuote(quote.id);
-        showToast('Highlight removed');
+        showToast('Highlight deleted');
       },
     });
   };
@@ -90,18 +90,18 @@ export function QuoteCard({ quote, onTagClick }: QuoteCardProps) {
             value={editText}
             onChange={e => setEditText(e.target.value)}
             autoFocus
-            aria-label="Edit quote text"
+            aria-label="Edit passage"
           />
           <input
             className="form-input"
-            placeholder="Your notes (optional)"
+            placeholder="Reflection (optional)"
             value={editNotes}
             onChange={e => setEditNotes(e.target.value)}
-            aria-label="Edit notes"
+            aria-label="Edit reflection"
           />
           <input
             className="form-input"
-            placeholder="Tags, comma-separated"
+            placeholder="Tags (comma-separated)"
             value={editTags}
             onChange={e => setEditTags(e.target.value)}
             aria-label="Edit tags"
@@ -132,7 +132,7 @@ export function QuoteCard({ quote, onTagClick }: QuoteCardProps) {
                 />
               )}
               <div className="quote-source-info">
-                <div className="quote-book-title">{book?.title ?? 'Unknown Book'}</div>
+                <div className="quote-book-title">{book?.title ?? 'Unknown book'}</div>
                 <div className="quote-book-author">{book?.author ?? 'Unknown'}</div>
                 {(quote.chapter || quote.page) && (
                   <div className="quote-location">

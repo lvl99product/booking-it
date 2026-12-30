@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import type { Book, BookStatus } from '../types';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/useAppContext';
 import { StarRating } from './StarRating';
 import { BookCover } from './BookCover';
 import { getLocalDateString, parseCalendarDate } from '../services/storage';
@@ -217,26 +217,26 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
 
   const handleDeleteQuote = (quoteId: string) => {
     showConfirm({
-      title: 'Delete Highlight?',
-      message: 'This quote will be permanently removed from your collection.',
-      confirmLabel: 'Delete',
+      title: 'Delete highlight?',
+      message: 'This highlight will be permanently deleted from your library.',
+      confirmLabel: 'Delete highlight',
       isDanger: true,
       onConfirm: () => {
         deleteQuote(quoteId);
-        showToast('Highlight removed');
+        showToast('Highlight deleted');
       },
     });
   };
 
   const handleDelete = () => {
     showConfirm({
-      title: 'Remove Book?',
-      message: `"${book.title}" and all ${bookQuotes.length} associated highlight${bookQuotes.length !== 1 ? 's' : ''} will be permanently deleted.`,
-      confirmLabel: 'Remove Book',
+      title: 'Delete book?',
+      message: `"${book.title}" and ${bookQuotes.length} associated ${bookQuotes.length === 1 ? 'highlight' : 'highlights'} will be permanently deleted.`,
+      confirmLabel: 'Delete book',
       isDanger: true,
       onConfirm: () => {
         deleteBook(book.id);
-        showToast(`"${book.title}" removed from library`);
+        showToast(`Deleted "${book.title}"`);
         onClose();
       },
     });
@@ -264,7 +264,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
             <BookCover coverColor={book.coverColor} coverUrl={book.coverUrl} title={book.title} author={book.author} size="mini" />
             <div className="drawer-header-info">
               <h3 id="book-detail-title" className="drawer-title">{book.title}</h3>
-              <p className="drawer-subtitle">by {book.author}</p>
+              <p className="drawer-subtitle">{book.author}</p>
               {duration && editStatus !== 'to-read' && editStatus !== 'abandoned' && (
                 <p className="drawer-reading-duration">
                   {editStatus === 'completed' ? 'Read in ' : 'Reading for '}
@@ -334,8 +334,8 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
               </div>
 
               <div className="form-group">
-                <label className="form-label">Reading Status</label>
-                <div className="status-toggle-group status-toggle-group--quad" role="group" aria-label="Reading Status" style={{ marginBottom: 'var(--space-12)' }}>
+                <label className="form-label">Reading status</label>
+                <div className="status-toggle-group status-toggle-group--quad" role="group" aria-label="Reading status" style={{ marginBottom: 'var(--space-12)' }}>
                   {DETAIL_STATUS_OPTIONS.map(option => (
                     <button
                       key={option.value}
@@ -352,7 +352,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-12)', marginBottom: 'var(--space-16)' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label htmlFor="edit-start-date" className="form-label">Date Started</label>
+                  <label htmlFor="edit-start-date" className="form-label">Date started</label>
                   <input
                     id="edit-start-date"
                     name="startDate"
@@ -363,7 +363,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
                   />
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label htmlFor="edit-end-date" className="form-label">Date Finished</label>
+                  <label htmlFor="edit-end-date" className="form-label">Date completed</label>
                   <input
                     id="edit-end-date"
                     name="endDate"
@@ -378,7 +378,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-12)', marginBottom: 'var(--space-16)' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label htmlFor="edit-current-page" className="form-label">Current Page</label>
+                  <label htmlFor="edit-current-page" className="form-label">Current page</label>
                   <input
                     id="edit-current-page"
                     type="text"
@@ -392,7 +392,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
                   />
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label htmlFor="edit-total-pages" className="form-label">Total Pages</label>
+                  <label htmlFor="edit-total-pages" className="form-label">Total pages</label>
                   <input
                     id="edit-total-pages"
                     type="text"
@@ -408,7 +408,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
 
               {editStatus === 'completed' && (
                 <div className="form-group">
-                  <label className="form-label">My Rating</label>
+                  <label className="form-label">Rating</label>
                   <div style={{ display: 'flex', gap: 'var(--space-6)', color: 'var(--text-secondary)' }}>
                     <StarRating value={editRating} onChange={setEditRating} />
                   </div>
@@ -416,10 +416,10 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
               )}
 
               <div className="form-group">
-                <label htmlFor="edit-thoughts" className="form-label">Thoughts &amp; Review</label>
+                <label htmlFor="edit-thoughts" className="form-label">Thoughts &amp; review</label>
                 <textarea
                   id="edit-thoughts"
-                  placeholder="What did you think of this book? Write a short review..."
+                  placeholder="What did you think of this book? Write a short review…"
                   className="form-input"
                   rows={3}
                   value={editThoughts}
@@ -428,7 +428,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
               </div>
 
               <div className="drawer-actions">
-                <button type="submit" className="btn-primary">Save Changes</button>
+                <button type="submit" className="btn-primary">Save changes</button>
                 <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
               </div>
             </form>
@@ -440,7 +440,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
                 onClick={handleDelete}
                 className="btn-ghost-danger"
               >
-                <TrashIcon /> Remove Book from Library
+                <TrashIcon /> Delete book
               </button>
             </div>
           </div>
@@ -456,7 +456,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
           >
             <div className="drawer-quotes-header">
               <h4 className="drawer-section-title" style={{ marginBottom: 0 }}>
-                Saved Highlights ({bookQuotes.length})
+                Highlights ({bookQuotes.length})
               </h4>
               {!showAddQuote && (
                 <button
@@ -476,7 +476,7 @@ export function BookDetailDrawer({ book, initialTab = 'details', onClose }: Book
                   <label htmlFor={`${uid}-quote-text`} className="form-label">Passage</label>
                   <textarea
                     id={`${uid}-quote-text`}
-                    placeholder="Type or paste a passage from this book..."
+                    placeholder="Type or paste a passage from this book…"
                     value={quoteText}
                     onChange={e => setQuoteText(e.target.value)}
                     className="form-textarea"

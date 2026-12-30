@@ -11,6 +11,15 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
+
+# Local prototypes and agent tooling
+design-options.html
+graph-options.html
+.agents/
+skills-lock.json
 
 # Editor directories and files
 .vscode/*

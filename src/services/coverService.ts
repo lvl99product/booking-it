@@ -481,8 +481,3 @@ export async function searchBookCatalog(
     return [];
   }
 }
-
-export async function fetchBookCover(title: string, author: string): Promise<string | undefined> {
-  const meta = await fetchBookMetadata(title, author);
-  return meta.coverUrl;
-}

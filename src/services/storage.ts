@@ -9,7 +9,48 @@ const STORAGE_KEYS = {
   DISCOVERY_QUOTES: 'deez_books_discovery_quotes',
   ONBOARDED: 'deez_books_onboarded',
   LIBRARY_TIP_DISMISSED: 'deez_books_library_tip_dismissed',
+  GUEST_MODE: 'deez_books_guest_mode',
+  BOOKMARKED_PREFIX: 'deez_books_bookmarked_',
 };
+
+export interface BookmarkedYearPref {
+  bookOfYearId: string | null;
+  themeId: 'light' | 'dark' | 'paper';
+}
+
+export interface ParsedBackupPayload {
+  books: Book[];
+  quotes: Quote[];
+  dailyPages: Record<string, number>;
+  goals: Record<string, number>;
+  bookmarkedPrefs: Record<string, BookmarkedYearPref>;
+}
+
+function safeGetItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetItem(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (err) {
+    console.warn(`[storage] Failed to persist "${key}":`, err);
+    return false;
+  }
+}
+
+function safeRemoveItem(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export const BOOK_STATUS_META: Record<BookStatus, { label: string; shortLabel: string }> = {
   reading: { label: 'Reading now', shortLabel: 'Reading' },
@@ -237,35 +278,52 @@ function buildDefaultDailyPages(): Record<string, number> {
 
 export const storageService = {
   getBooks(): Book[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.BOOKS);
+    const raw = safeGetItem(STORAGE_KEYS.BOOKS);
     if (!raw) {
       return [];
     }
-    const parsed = JSON.parse(raw) as Array<Omit<Book, 'status'> & { status?: unknown }>;
-    return parsed.map(book => ({
-      ...book,
-      status: normalizeBookStatus(book.status),
-    }));
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return (parsed as Array<Omit<Book, 'status'> & { status?: unknown }>)
+        .filter(book => Boolean(book && typeof book === 'object' && 'id' in book && 'title' in book))
+        .map(book => ({
+          ...book,
+          status: normalizeBookStatus(book.status),
+        }));
+    } catch (err) {
+      console.warn('[storage] Corrupt books data in localStorage, falling back to empty list:', err);
+      return [];
+    }
   },
 
-  saveBooks(books: Book[]): void {
-    localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
+  saveBooks(books: Book[]): boolean {
+    return safeSetItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
   },
 
   getQuotes(): Quote[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.QUOTES);
+    const raw = safeGetItem(STORAGE_KEYS.QUOTES);
     if (!raw) {
       return [];
     }
-    return JSON.parse(raw);
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (q): q is Quote => Boolean(q && typeof q === 'object' && 'id' in q && 'bookId' in q && 'text' in q)
+      );
+    } catch (err) {
+      console.warn('[storage] Corrupt quotes data in localStorage, falling back to empty list:', err);
+      return [];
+    }
   },
 
-  saveQuotes(quotes: Quote[]): void {
-    localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify(quotes));
+  saveQuotes(quotes: Quote[]): boolean {
+    return safeSetItem(STORAGE_KEYS.QUOTES, JSON.stringify(quotes));
   },
 
   getDailyPages(): Record<string, number> {
-    const raw = localStorage.getItem(STORAGE_KEYS.DAILY_PAGES);
+    const raw = safeGetItem(STORAGE_KEYS.DAILY_PAGES);
     if (!raw) return {};
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -282,8 +340,8 @@ export const storageService = {
     }
   },
 
-  saveDailyPages(dailyPages: Record<string, number>): void {
-    localStorage.setItem(STORAGE_KEYS.DAILY_PAGES, JSON.stringify(dailyPages));
+  saveDailyPages(dailyPages: Record<string, number>): boolean {
+    return safeSetItem(STORAGE_KEYS.DAILY_PAGES, JSON.stringify(dailyPages));
   },
 
   addPagesReadToday(delta: number): Record<string, number> {
@@ -355,15 +413,79 @@ export const storageService = {
   },
 
   getGoal(year: number): number {
-    const raw = localStorage.getItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`);
+    const raw = safeGetItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`);
     if (!raw) {
       return 12;
     }
-    return parseInt(raw, 10);
+    const parsed = parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= 1 && parsed <= 500 ? parsed : 12;
   },
 
   saveGoal(year: number, target: number): void {
-    localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, target.toString());
+    safeSetItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, target.toString());
+  },
+
+  getAllGoals(): Record<string, number> {
+    const goals: Record<string, number> = {};
+    const prefix = `${STORAGE_KEYS.YEARLY_GOAL}_`;
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(prefix)) continue;
+        const yearStr = key.slice(prefix.length);
+        if (!/^\d{4}$/.test(yearStr)) continue;
+        const val = parseInt(localStorage.getItem(key) || '', 10);
+        if (Number.isFinite(val) && val >= 1 && val <= 500) {
+          goals[yearStr] = val;
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return goals;
+  },
+
+  saveAllGoals(goals: Record<string, number>): void {
+    for (const [yearStr, target] of Object.entries(goals)) {
+      if (/^\d{4}$/.test(yearStr) && Number.isFinite(target) && target >= 1 && target <= 500) {
+        safeSetItem(`${STORAGE_KEYS.YEARLY_GOAL}_${yearStr}`, Math.round(target).toString());
+      }
+    }
+  },
+
+  getAllBookmarkedPrefs(): Record<string, BookmarkedYearPref> {
+    const prefs: Record<string, BookmarkedYearPref> = {};
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(STORAGE_KEYS.BOOKMARKED_PREFIX)) continue;
+        const yearStr = key.slice(STORAGE_KEYS.BOOKMARKED_PREFIX.length);
+        if (!/^\d{4}$/.test(yearStr)) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as { bookOfYearId?: unknown; themeId?: unknown };
+        const themeId: BookmarkedYearPref['themeId'] =
+          parsed.themeId === 'dark' || parsed.themeId === 'paper' ? parsed.themeId : 'light';
+        const bookOfYearId = typeof parsed.bookOfYearId === 'string' ? parsed.bookOfYearId : null;
+        prefs[yearStr] = { bookOfYearId, themeId };
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return prefs;
+  },
+
+  saveAllBookmarkedPrefs(prefs: Record<string, BookmarkedYearPref>): void {
+    for (const [yearStr, pref] of Object.entries(prefs)) {
+      if (!/^\d{4}$/.test(yearStr)) continue;
+      const themeId: BookmarkedYearPref['themeId'] =
+        pref.themeId === 'dark' || pref.themeId === 'paper' ? pref.themeId : 'light';
+      const bookOfYearId = typeof pref.bookOfYearId === 'string' ? pref.bookOfYearId : null;
+      safeSetItem(
+        `${STORAGE_KEYS.BOOKMARKED_PREFIX}${yearStr}`,
+        JSON.stringify({ bookOfYearId, themeId })
+      );
+    }
   },
 
   deleteQuote(quoteId: string): void {
@@ -394,86 +516,162 @@ export const storageService = {
     return null;
   },
 
-  exportData(): string {
+  exportData(override?: Partial<ParsedBackupPayload>): string {
+    const currentYear = String(new Date().getFullYear());
+    const goals = override?.goals ?? this.getAllGoals();
+    if (!goals[currentYear]) {
+      goals[currentYear] = this.getGoal(Number(currentYear));
+    }
     const data = {
-      books: this.getBooks(),
-      quotes: this.getQuotes(),
-      dailyPages: this.getDailyPages(),
-      version: '1.0',
+      books: override?.books ?? this.getBooks(),
+      quotes: override?.quotes ?? this.getQuotes(),
+      dailyPages: override?.dailyPages ?? this.getDailyPages(),
+      goals,
+      bookmarkedPrefs: override?.bookmarkedPrefs ?? this.getAllBookmarkedPrefs(),
+      version: '1.1',
       exportedAt: Date.now(),
     };
     return JSON.stringify(data, null, 2);
   },
 
-  importData(jsonString: string): boolean {
+  parseBackupJson(jsonString: string): ParsedBackupPayload | null {
     try {
       const data = JSON.parse(jsonString);
-      if (Array.isArray(data.books) && Array.isArray(data.quotes)) {
-        const sanitizedBooks = data.books
-          .filter((b: unknown): b is Book => Boolean(b && typeof b === 'object' && 'id' in b && 'title' in b && 'author' in b))
-          .map((b: Book) => ({
-            ...b,
-            status: normalizeBookStatus(b.status),
-            coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//i.test(b.coverUrl) ? b.coverUrl : undefined,
-            currentPage: typeof b.currentPage === 'number' && Number.isFinite(b.currentPage) && b.currentPage >= 0 ? b.currentPage : undefined,
-            totalPages: typeof b.totalPages === 'number' && Number.isFinite(b.totalPages) && b.totalPages > 0 ? b.totalPages : undefined,
-            genres: Array.isArray(b.genres) ? b.genres.filter((g): g is string => typeof g === 'string' && g.trim().length > 0).slice(0, 5) : undefined,
-          }));
-        const sanitizedQuotes = data.quotes.filter(
-          (q: unknown): q is Quote => Boolean(q && typeof q === 'object' && 'id' in q && 'bookId' in q && 'text' in q)
-        );
-        this.saveBooks(sanitizedBooks);
-        this.saveQuotes(sanitizedQuotes);
-        if (data.dailyPages && typeof data.dailyPages === 'object' && !Array.isArray(data.dailyPages)) {
-          const cleanPages: Record<string, number> = {};
-          for (const [dateKey, val] of Object.entries(data.dailyPages as Record<string, unknown>)) {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
-              cleanPages[dateKey] = Math.round(val);
-            }
-          }
-          this.saveDailyPages(cleanPages);
-        }
-        return true;
+      if (!data || !Array.isArray(data.books) || !Array.isArray(data.quotes)) {
+        return null;
       }
-      return false;
+
+      const books: Book[] = data.books
+        .filter((b: unknown): b is Book =>
+          Boolean(b && typeof b === 'object' && 'id' in b && 'title' in b && 'author' in b)
+        )
+        .map((b: Book) => ({
+          ...b,
+          status: normalizeBookStatus(b.status),
+          coverColor: typeof b.coverColor === 'string' && b.coverColor ? b.coverColor : getRandomCoverGradient(),
+          coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//i.test(b.coverUrl) ? b.coverUrl : undefined,
+          createdAt: typeof b.createdAt === 'number' && Number.isFinite(b.createdAt) ? b.createdAt : Date.now(),
+          currentPage: typeof b.currentPage === 'number' && Number.isFinite(b.currentPage) && b.currentPage >= 0 ? b.currentPage : undefined,
+          totalPages: typeof b.totalPages === 'number' && Number.isFinite(b.totalPages) && b.totalPages > 0 ? b.totalPages : undefined,
+          genres: Array.isArray(b.genres)
+            ? b.genres.filter((g): g is string => typeof g === 'string' && g.trim().length > 0).slice(0, 5)
+            : undefined,
+        }));
+
+      const quotes: Quote[] = data.quotes
+        .filter((q: unknown): q is Quote =>
+          Boolean(q && typeof q === 'object' && 'id' in q && 'bookId' in q && 'text' in q)
+        )
+        .map((q: Quote) => ({
+          ...q,
+          tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === 'string') : [],
+          isFavorite: Boolean(q.isFavorite),
+          createdAt: typeof q.createdAt === 'number' && Number.isFinite(q.createdAt) ? q.createdAt : Date.now(),
+        }));
+
+      const dailyPages: Record<string, number> = {};
+      if (data.dailyPages && typeof data.dailyPages === 'object' && !Array.isArray(data.dailyPages)) {
+        for (const [dateKey, val] of Object.entries(data.dailyPages as Record<string, unknown>)) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
+            dailyPages[dateKey] = Math.round(val);
+          }
+        }
+      }
+
+      const goals: Record<string, number> = {};
+      if (data.goals && typeof data.goals === 'object' && !Array.isArray(data.goals)) {
+        for (const [yearKey, val] of Object.entries(data.goals as Record<string, unknown>)) {
+          if (/^\d{4}$/.test(yearKey) && typeof val === 'number' && Number.isFinite(val) && val >= 1 && val <= 500) {
+            goals[yearKey] = Math.round(val);
+          }
+        }
+      }
+
+      const bookmarkedPrefs: Record<string, BookmarkedYearPref> = {};
+      if (data.bookmarkedPrefs && typeof data.bookmarkedPrefs === 'object' && !Array.isArray(data.bookmarkedPrefs)) {
+        for (const [yearKey, rawPref] of Object.entries(data.bookmarkedPrefs as Record<string, unknown>)) {
+          if (!/^\d{4}$/.test(yearKey) || !rawPref || typeof rawPref !== 'object') continue;
+          const p = rawPref as { bookOfYearId?: unknown; themeId?: unknown };
+          const themeId: BookmarkedYearPref['themeId'] =
+            p.themeId === 'dark' || p.themeId === 'paper' ? p.themeId : 'light';
+          const bookOfYearId = typeof p.bookOfYearId === 'string' ? p.bookOfYearId : null;
+          bookmarkedPrefs[yearKey] = { bookOfYearId, themeId };
+        }
+      }
+
+      return { books, quotes, dailyPages, goals, bookmarkedPrefs };
     } catch (e) {
-      console.error('Failed to import data', e);
-      return false;
+      console.error('Failed to parse backup JSON', e);
+      return null;
     }
   },
 
+  importData(jsonString: string): boolean {
+    const parsed = this.parseBackupJson(jsonString);
+    if (!parsed) return false;
+    this.saveBooks(parsed.books);
+    this.saveQuotes(parsed.quotes);
+    this.saveDailyPages(parsed.dailyPages);
+    this.saveAllGoals(parsed.goals);
+    this.saveAllBookmarkedPrefs(parsed.bookmarkedPrefs);
+    return true;
+  },
+
   getDiscoveryQuotesEnabled(): boolean {
-    const raw = localStorage.getItem(STORAGE_KEYS.DISCOVERY_QUOTES);
+    const raw = safeGetItem(STORAGE_KEYS.DISCOVERY_QUOTES);
     if (raw === null) return false;
     return raw === 'true';
   },
 
   setDiscoveryQuotesEnabled(enabled: boolean): void {
-    localStorage.setItem(STORAGE_KEYS.DISCOVERY_QUOTES, String(enabled));
+    safeSetItem(STORAGE_KEYS.DISCOVERY_QUOTES, String(enabled));
   },
 
   hasCompletedOnboarding(): boolean {
-    return localStorage.getItem(STORAGE_KEYS.ONBOARDED) === 'true';
+    return safeGetItem(STORAGE_KEYS.ONBOARDED) === 'true';
   },
 
   setOnboardingCompleted(completed: boolean): void {
-    localStorage.setItem(STORAGE_KEYS.ONBOARDED, String(completed));
+    safeSetItem(STORAGE_KEYS.ONBOARDED, String(completed));
   },
 
   isLibraryTipDismissed(): boolean {
-    return localStorage.getItem(STORAGE_KEYS.LIBRARY_TIP_DISMISSED) === 'true';
+    return safeGetItem(STORAGE_KEYS.LIBRARY_TIP_DISMISSED) === 'true';
   },
 
   setLibraryTipDismissed(dismissed: boolean): void {
-    localStorage.setItem(STORAGE_KEYS.LIBRARY_TIP_DISMISSED, String(dismissed));
+    safeSetItem(STORAGE_KEYS.LIBRARY_TIP_DISMISSED, String(dismissed));
+  },
+
+  hasEnteredGuestMode(): boolean {
+    return safeGetItem(STORAGE_KEYS.GUEST_MODE) === 'true';
+  },
+
+  setEnteredGuestMode(entered: boolean): void {
+    if (entered) {
+      safeSetItem(STORAGE_KEYS.GUEST_MODE, 'true');
+    } else {
+      safeRemoveItem(STORAGE_KEYS.GUEST_MODE);
+    }
+  },
+
+  hasLocalLibraryData(): boolean {
+    return this.getBooks().length > 0 || this.getQuotes().length > 0;
+  },
+
+  clearGuestLibraryData(): void {
+    safeRemoveItem(STORAGE_KEYS.BOOKS);
+    safeRemoveItem(STORAGE_KEYS.QUOTES);
+    safeRemoveItem(STORAGE_KEYS.DAILY_PAGES);
+    safeRemoveItem(STORAGE_KEYS.GUEST_MODE);
   },
 
   resetToStarter(): void {
     const year = new Date().getFullYear();
-    localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify([]));
-    localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify([]));
+    safeSetItem(STORAGE_KEYS.BOOKS, JSON.stringify([]));
+    safeSetItem(STORAGE_KEYS.QUOTES, JSON.stringify([]));
     this.saveDailyPages({});
-    localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
+    safeSetItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
     this.setOnboardingCompleted(false);
     this.setLibraryTipDismissed(false);
   },
@@ -483,8 +681,9 @@ export const storageService = {
     this.saveBooks(buildDefaultBooks());
     this.saveQuotes(DEFAULT_QUOTES);
     this.saveDailyPages(buildDefaultDailyPages());
-    localStorage.setItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
+    safeSetItem(`${STORAGE_KEYS.YEARLY_GOAL}_${year}`, '12');
     this.setOnboardingCompleted(true);
+    this.setEnteredGuestMode(true);
   }
 };
 
