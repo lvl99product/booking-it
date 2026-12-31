@@ -15,6 +15,12 @@ const BookmarkMark = () => (
   </svg>
 );
 
+const CheckDot = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
 export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: SplashPageProps) {
   return (
     <div className="splash-page">
@@ -28,8 +34,8 @@ export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: Spla
 
           {authConfigured && (
             <SignInButton mode="modal">
-              <button type="button" className="splash-signin-btn">
-                Sign in
+              <button type="button" className="splash-login-btn">
+                Log in
               </button>
             </SignInButton>
           )}
@@ -39,41 +45,61 @@ export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: Spla
           <section className="splash-hero" aria-labelledby="splash-heading">
             <div className="splash-hero-copy">
               <h1 id="splash-heading" className="splash-headline">
-                Keep track of what you read, and the lines worth keeping.
+                Track what you read. Keep what sticks.
               </h1>
               <p className="splash-lead">
-                A quiet reading log for your current shelf, yearly reading pace, and favorite passages. Start right away as a guest, or sign in to sync across devices.
+                A quiet, private reading log for your active shelf, yearly pace, and favorite highlights—without feeds, ads, or noise.
               </p>
 
-              <div className="splash-cta-group">
-                {authConfigured ? (
-                  <>
-                    <SignUpButton mode="modal">
-                      <button type="button" className="btn-primary splash-cta-primary">
-                        Create free account
+              <ul className="splash-cvp-list" aria-label="Core benefits">
+                <li>
+                  <span className="splash-cvp-icon"><CheckDot /></span>
+                  <span><strong>Pages &amp; pace</strong> — auto covers, shelf tabs, and yearly goal tracking</span>
+                </li>
+                <li>
+                  <span className="splash-cvp-icon"><CheckDot /></span>
+                  <span><strong>Searchable highlights</strong> — save passages, reflections, and tags in seconds</span>
+                </li>
+                <li>
+                  <span className="splash-cvp-icon"><CheckDot /></span>
+                  <span><strong>Year in review</strong> — unwrap a shareable 9:16 Bookmarked story card</span>
+                </li>
+              </ul>
+
+              <div className="splash-cta-block">
+                <div className="splash-cta-group">
+                  {authConfigured ? (
+                    <>
+                      <SignUpButton mode="modal">
+                        <button type="button" className="btn-primary splash-cta-primary">
+                          Sign up free
+                        </button>
+                      </SignUpButton>
+                      <button
+                        type="button"
+                        onClick={onContinueAsGuest}
+                        className="btn-secondary splash-cta-secondary"
+                      >
+                        Continue as guest
                       </button>
-                    </SignUpButton>
+                    </>
+                  ) : (
                     <button
                       type="button"
                       onClick={onContinueAsGuest}
-                      className="btn-secondary splash-cta-secondary"
+                      className="btn-primary splash-cta-primary"
                     >
-                      Try as guest
+                      Open reading log
                     </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onContinueAsGuest}
-                    className="btn-primary splash-cta-primary"
-                  >
-                    Open reading log
-                  </button>
-                )}
+                  )}
+                </div>
+                <p className="splash-note">
+                  No account required to start—sign up anytime to sync your library across devices.
+                </p>
               </div>
             </div>
 
-            {/* Tactile Reading-Room Bookplate Preview */}
+            {/* Compact Tactile Reading-Room Bookplate Preview */}
             <aside className="splash-bookplate" aria-label="Sample reading card preview">
               <div className="splash-bookplate-ribbon" aria-hidden="true" />
               <div className="splash-bookplate-top">
@@ -101,9 +127,9 @@ export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: Spla
               </blockquote>
 
               <div className="splash-bookplate-pace" aria-hidden="true">
-                <span className="splash-pace-label">Yearly pace</span>
+                <span className="splash-pace-label">Yearly pace · 14 of 20 completed</span>
                 <div className="splash-pace-bars">
-                  {[28, 45, 32, 68, 52, 84, 40, 62].map((h, i) => (
+                  {[28, 48, 34, 70, 52, 86, 42, 64].map((h, i) => (
                     <span
                       key={i}
                       className={`splash-pace-bar ${i === 5 ? 'is-peak' : ''}`}
@@ -114,34 +140,7 @@ export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: Spla
               </div>
             </aside>
           </section>
-
-          <section className="splash-features" aria-label="What you can do with Deez Books">
-            <div className="splash-feature-row">
-              <h2>Track active reads</h2>
-              <p>
-                Search books to pull covers and page counts automatically, juggle multiple reads with shelf tabs, and update your page in seconds.
-              </p>
-            </div>
-            <div className="splash-feature-row">
-              <h2>Follow your yearly pace</h2>
-              <p>
-                Set an annual book goal, inspect completed titles by month, and see where your current pace puts you by December.
-              </p>
-            </div>
-            <div className="splash-feature-row">
-              <h2>Save highlights and unwrap your year</h2>
-              <p>
-                Save highlights with page numbers, reflections, and tags—then generate a shareable 9:16 Bookmarked story card for any year.
-              </p>
-            </div>
-          </section>
         </main>
-
-        <footer className="splash-footer">
-          <p>
-            Guest mode stores everything privately in your browser. Create an account anytime to automatically move your library to the cloud, or export a JSON backup whenever you want.
-          </p>
-        </footer>
       </div>
     </div>
   );
