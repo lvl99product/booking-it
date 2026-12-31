@@ -12,6 +12,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { BookFinishedModal } from './components/BookFinishedModal';
 import { BookDetailDrawer } from './components/BookDetailDrawer';
 import { SplashPage } from './components/SplashPage';
+import { BrandLogo } from './components/BrandLogo';
 import { ENABLE_DEV_TOOLS, ENV_BADGE_LABEL, IS_CLERK_CONFIGURED } from './config/env';
 
 // ---- SVG Icons ----
@@ -189,8 +190,9 @@ function AppShell() {
 
   if (!isAuthLoaded) {
     return (
-      <div className="app-boot-screen" role="status" aria-label="Loading Deez Books">
-        <span className="app-boot-logo">Deez Books</span>
+      <div className="app-boot-screen" role="status" aria-label="Loading no folded corners">
+        <BrandLogo variant="mark" size={44} />
+        <span className="app-boot-logo">no folded corners</span>
       </div>
     );
   }
@@ -252,7 +254,8 @@ function AppShell() {
     <div className="app-container" style={viewportStyle}>
       <header className="app-header">
         <div className="app-logo-group">
-          <h1 className="app-logo">Deez Books</h1>
+          <BrandLogo variant="mark" size={24} className="app-logo-mark" />
+          <h1 className="app-logo">no folded corners</h1>
           {ENV_BADGE_LABEL && <span className="env-pill">{ENV_BADGE_LABEL}</span>}
           {isSyncingCloud && (
             <span className="sync-status-pill" role="status">

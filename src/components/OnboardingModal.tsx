@@ -232,14 +232,14 @@ export function OnboardingModal() {
         {/* STEP 1: Welcome & Feature Overview */}
         {step === 1 && (
           <div className="onboarding-body fade-in">
-            <h2 id="onboarding-title" className="onboarding-title">Welcome to Deez Books</h2>
+            <h2 id="onboarding-title" className="onboarding-title">Welcome to no folded corners</h2>
             <p className="onboarding-subtitle">
-              A quiet home for your reading log, yearly pace, and favorite highlights.
+              Keep pages crisp. Track your reading pace, active shelf, and favorite highlights.
             </p>
 
             <div className="onboarding-features">
               <div className="onboarding-feature-item">
-                <div className="onboarding-feature-icon onboarding-feature-icon--forest">
+                <div className="onboarding-feature-icon onboarding-feature-icon--ink">
                   <BookOpenIcon />
                 </div>
                 <div>
@@ -249,7 +249,7 @@ export function OnboardingModal() {
               </div>
 
               <div className="onboarding-feature-item">
-                <div className="onboarding-feature-icon onboarding-feature-icon--crimson">
+                <div className="onboarding-feature-icon onboarding-feature-icon--ribbon">
                   <ChartBarIcon />
                 </div>
                 <div>
@@ -259,7 +259,7 @@ export function OnboardingModal() {
               </div>
 
               <div className="onboarding-feature-item">
-                <div className="onboarding-feature-icon onboarding-feature-icon--forest">
+                <div className="onboarding-feature-icon onboarding-feature-icon--ink">
                   <BookmarkIcon />
                 </div>
                 <div>

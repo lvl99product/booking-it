@@ -1,4 +1,4 @@
--- Deez Books initial Postgres schema with Clerk Third-Party Auth RLS
+-- no folded corners initial Postgres schema with Clerk Third-Party Auth RLS
 
 create or replace function public.set_updated_at()
 returns trigger

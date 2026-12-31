@@ -1,19 +1,11 @@
 import { SignInButton, SignUpButton } from '@clerk/react';
+import { BrandLogo } from './BrandLogo';
 
 interface SplashPageProps {
   authConfigured: boolean;
   onContinueAsGuest: () => void;
   envLabel?: string;
 }
-
-const BookmarkMark = () => (
-  <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-    <rect width="64" height="64" rx="15" fill="#1E5245" />
-    <rect x="13" y="12" width="38" height="40" rx="5" fill="#FDFBF5" />
-    <path d="M13 17a5 5 0 0 1 5-5h4v40h-4a5 5 0 0 1-5-5V17Z" fill="#EAE4D5" />
-    <path d="M35 12h10v21l-5-3.6L35 33V12Z" fill="#B63E30" />
-  </svg>
-);
 
 const CheckDot = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -27,8 +19,8 @@ export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: Spla
       <div className="splash-sheet">
         <header className="splash-header">
           <div className="splash-brand">
-            <BookmarkMark />
-            <span className="splash-brand-name">Deez Books</span>
+            <BrandLogo variant="app-icon" size={28} />
+            <span className="splash-brand-name">no folded corners</span>
             {envLabel && <span className="env-pill">{envLabel}</span>}
           </div>
 
@@ -45,7 +37,7 @@ export function SplashPage({ authConfigured, onContinueAsGuest, envLabel }: Spla
           <section className="splash-hero" aria-labelledby="splash-heading">
             <div className="splash-hero-copy">
               <h1 id="splash-heading" className="splash-headline">
-                Track what you read. Keep what sticks.
+                Keep pages crisp. Track your reading pace.
               </h1>
               <p className="splash-lead">
                 A quiet, private reading log for your active shelf, yearly pace, and favorite highlights—without feeds, ads, or noise.

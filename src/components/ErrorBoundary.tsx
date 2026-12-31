@@ -33,7 +33,7 @@ export class ErrorBoundary extends React.Component<
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `deez_books_recovery_${getLocalDateString()}.json`;
+      a.download = `no_folded_corners_recovery_${getLocalDateString()}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -53,7 +53,7 @@ export class ErrorBoundary extends React.Component<
         <div className="error-boundary-card glass-card">
           <h1 className="error-boundary-title">Something went wrong</h1>
           <p className="error-boundary-copy">
-            Deez Books ran into an unexpected error. Your saved books and highlights are safe.
+            no folded corners ran into an unexpected error. Your saved books and highlights are safe.
           </p>
           <div className="error-boundary-actions">
             <button

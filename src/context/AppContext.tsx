@@ -368,7 +368,7 @@ function AppProviderCore({
     }
   }, []);
 
-  const triggerDownloadBackup = useCallback((jsonStr: string, filenamePrefix = 'deez_books_backup') => {
+  const triggerDownloadBackup = useCallback((jsonStr: string, filenamePrefix = 'no_folded_corners_backup') => {
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -388,7 +388,7 @@ function AppProviderCore({
 
       if (downloadBackupFirst) {
         const guestBackup = storageService.exportData();
-        triggerDownloadBackup(guestBackup, 'deez_books_guest_backup');
+        triggerDownloadBackup(guestBackup, 'no_folded_corners_guest_backup');
       }
 
       if (choice === 'merge' && client && snapshot) {

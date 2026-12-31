@@ -1,11 +1,11 @@
 {
-  "name": "Deez Books",
-  "short_name": "Deez Books",
-  "description": "Track your reading, follow your yearly pace, save highlights, and unwrap your year in books.",
+  "name": "no folded corners",
+  "short_name": "no folded corners",
+  "description": "Keep pages crisp. Track your reading pace, save highlights, and unwrap your year in books.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#eae4d5",
-  "theme_color": "#1e5245",
+  "background_color": "#faf6f0",
+  "theme_color": "#162335",
   "orientation": "portrait",
   "icons": [
     {

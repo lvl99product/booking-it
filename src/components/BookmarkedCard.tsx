@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Book } from '../types';
+import { BrandLogo } from './BrandLogo';
 import {
   BOOKMARKED_THEMES,
   computeTopGenre,
@@ -937,20 +938,22 @@ export function BookmarkedCard({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={theme.accent} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </svg>
+            <BrandLogo
+              variant="mark"
+              size={30}
+              inkColor={theme.text}
+              ribbonColor={theme.highlight}
+            />
             <span
               style={{
-                fontFamily: 'var(--serif)',
-                fontSize: '28px',
-                fontWeight: 600,
+                fontFamily: 'var(--sans)',
+                fontSize: '27px',
+                fontWeight: 700,
                 color: theme.text,
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.03em',
               }}
             >
-              Deez Books
+              no folded corners
             </span>
           </div>
           <span

@@ -1,4 +1,4 @@
-# Deez Books
+# no folded corners
 
 A mobile-first reading tracker, highlight journal, and year-in-review generator built with React, TypeScript, Vite, Clerk, and Supabase.
 

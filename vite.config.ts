@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 function robotsMetaPlugin(appEnv: string): Plugin {
   return {
-    name: 'deez-books-robots-meta',
+    name: 'no-folded-corners-robots-meta',
     transformIndexHtml(html) {
       if (appEnv === 'production') return html;
       return html.replace(

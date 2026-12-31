@@ -116,7 +116,7 @@ function ScaledCardPreview({
   );
 }
 
-const PREFS_KEY_PREFIX = 'deez_books_bookmarked_';
+const PREFS_KEY_PREFIX = 'no_folded_corners_bookmarked_';
 
 function loadYearPrefs(year: number): { bookOfYearId: string | null; themeId: BookmarkedThemeId } {
   try {
@@ -507,7 +507,7 @@ export function BookmarkedModal({ isOpen, initialYear, onClose }: BookmarkedModa
           await navigator.share({
             files: [file],
             title: `${selectedYear} Bookmarked`,
-            text: `My ${selectedYear} reading story on Deez Books`,
+            text: `My ${selectedYear} reading story on no folded corners`,
           });
           return;
         } catch (shareErr) {

@@ -2,15 +2,15 @@ import type { Book, BookStatus, Quote } from '../types';
 import { formatBookTitle, formatAuthorName } from './coverService';
 
 const STORAGE_KEYS = {
-  BOOKS: 'deez_books_books',
-  QUOTES: 'deez_books_quotes',
-  DAILY_PAGES: 'deez_books_daily_pages',
-  YEARLY_GOAL: 'deez_books_yearly_goal',
-  DISCOVERY_QUOTES: 'deez_books_discovery_quotes',
-  ONBOARDED: 'deez_books_onboarded',
-  LIBRARY_TIP_DISMISSED: 'deez_books_library_tip_dismissed',
-  GUEST_MODE: 'deez_books_guest_mode',
-  BOOKMARKED_PREFIX: 'deez_books_bookmarked_',
+  BOOKS: 'no_folded_corners_books',
+  QUOTES: 'no_folded_corners_quotes',
+  DAILY_PAGES: 'no_folded_corners_daily_pages',
+  YEARLY_GOAL: 'no_folded_corners_yearly_goal',
+  DISCOVERY_QUOTES: 'no_folded_corners_discovery_quotes',
+  ONBOARDED: 'no_folded_corners_onboarded',
+  LIBRARY_TIP_DISMISSED: 'no_folded_corners_library_tip_dismissed',
+  GUEST_MODE: 'no_folded_corners_guest_mode',
+  BOOKMARKED_PREFIX: 'no_folded_corners_bookmarked_',
 };
 
 export interface BookmarkedYearPref {
